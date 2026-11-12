@@ -1,0 +1,10 @@
+# Compilados y salidas de NetBeans
+build/
+dist/
+lib/dist/
+nbproject/private/
+
+# Logs y temporales
+*.log
+*.class
+*.tmp
