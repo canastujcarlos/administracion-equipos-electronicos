@@ -8,3 +8,7 @@ nbproject/private/
 *.log
 *.class
 *.tmp
+
+#Respaldo de la BD
+*.sql
+respaldo*
