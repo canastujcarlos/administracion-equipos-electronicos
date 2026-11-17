@@ -52,7 +52,15 @@
                     <Insets top="8.0" />
                 </VBox.margin>
             </Label>
-            <PasswordField fx:id="txtFieldPassword" promptText="Contraseña" styleClass="input-field" />
+            <StackPane>
+                <PasswordField fx:id="txtFieldPassword" promptText="Contraseña" styleClass="input-field, password-input" />
+                <TextField fx:id="txtFieldPasswordVisible" managed="false" visible="false" styleClass="input-field, password-input" />
+                <Button fx:id="btnVerPassword" focusTraversable="false" styleClass="btn-eye" StackPane.alignment="CENTER_RIGHT">
+                    <StackPane.margin>
+                        <Insets right="6.0" />
+                    </StackPane.margin>
+                </Button>
+            </StackPane>
 
             <Label fx:id="lblError" managed="false" styleClass="error-label" visible="false" />
 

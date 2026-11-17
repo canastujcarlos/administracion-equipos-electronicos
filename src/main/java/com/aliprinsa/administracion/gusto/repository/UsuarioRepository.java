@@ -1,6 +1,5 @@
 package main.java.com.aliprinsa.administracion.gusto.repository;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,6 +10,7 @@ import java.util.Set;
 import main.java.com.aliprinsa.administracion.gusto.config.DataBaseConnection;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Usuario;
+import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
 
 public class UsuarioRepository {
 
@@ -32,7 +32,7 @@ public class UsuarioRepository {
         if (texto != null && !texto.isBlank()) {
             sql.append("AND (u.username LIKE ? OR CONCAT(e.nombres, ' ', e.apellidos) LIKE ? "
                      + "OR d.nombre LIKE ?) ");
-            String like = "%" + texto.trim() + "%";
+            String like = SqlUtil.like(texto);
             for (int i = 0; i < 3; i++) params.add(like);
         }
         if (rolId != null && rolId > 0) {
@@ -40,133 +40,123 @@ public class UsuarioRepository {
             params.add(rolId);
         }
         sql.append("ORDER BY u.activo DESC, e.nombres, e.apellidos");
+        final String consulta = sql.toString();
 
-        List<Usuario> lista = new ArrayList<>();
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) lista.add(mapear(rs));
+        return DataBaseConnection.ejecutar(cn -> {
+            List<Usuario> lista = new ArrayList<>();
+            try (PreparedStatement ps = cn.prepareStatement(consulta)) {
+                for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) lista.add(mapear(rs));
+                }
             }
-        }
-        return lista;
+            return lista;
+        });
     }
 
     public List<Catalogo> catalogo(String tabla) throws SQLException {
         Set<String> permitidas = Set.of("roles", "departamentos");   // lista blanca
         if (!permitidas.contains(tabla)) throw new IllegalArgumentException("Catalogo no permitido: " + tabla);
+        final String sql = "SELECT id, nombre FROM " + tabla + " ORDER BY nombre";
 
-        List<Catalogo> lista = new ArrayList<>();
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement("SELECT id, nombre FROM " + tabla + " ORDER BY nombre");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) lista.add(new Catalogo(rs.getInt("id"), rs.getString("nombre")));
-        }
-        return lista;
+        return DataBaseConnection.ejecutar(cn -> {
+            List<Catalogo> lista = new ArrayList<>();
+            try (PreparedStatement ps = cn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) lista.add(new Catalogo(rs.getInt("id"), rs.getString("nombre")));
+            }
+            return lista;
+        });
     }
 
     public int rolIdDe(String nombre) throws SQLException {
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement("SELECT id FROM roles WHERE nombre = ?")) {
-            ps.setString(1, nombre);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getInt(1) : 0;
+        return DataBaseConnection.ejecutar(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement("SELECT id FROM roles WHERE nombre = ?")) {
+                ps.setString(1, nombre);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getInt(1) : 0;
+                }
             }
-        }
+        });
     }
 
     /** true si el correo ya existe como empleado o como username. */
     public boolean existeCorreo(String correo) throws SQLException {
-        String sql = "SELECT 1 FROM empleados WHERE correo = ? UNION SELECT 1 FROM usuarios WHERE username = ?";
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setString(1, correo);
-            ps.setString(2, correo);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+        final String sql = "SELECT 1 FROM empleados WHERE correo = ? UNION SELECT 1 FROM usuarios WHERE username = ?";
+        return DataBaseConnection.ejecutar(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(sql)) {
+                ps.setString(1, correo);
+                ps.setString(2, correo);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
             }
-        }
+        });
     }
 
     // ---------- Escritura ----------
 
     /** Empleado + usuario en una sola transacción. El correo funciona como username. */
     public void crear(Usuario u, String hash) throws SQLException {
-        try (Connection cn = DataBaseConnection.getConnection()) {
-            cn.setAutoCommit(false);
-            try {
-                int empleadoId;
-                try (PreparedStatement ps = cn.prepareStatement(
-                        "INSERT INTO empleados (nombres, apellidos, correo, departamento_id) VALUES (?,?,?,?)",
-                        Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setString(1, u.nombres());
-                    ps.setString(2, u.apellidos());
-                    ps.setString(3, u.username());
-                    ps.setInt(4, u.departamentoId());
-                    ps.executeUpdate();
-                    try (ResultSet keys = ps.getGeneratedKeys()) {
-                        keys.next();
-                        empleadoId = keys.getInt(1);
-                    }
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            int empleadoId;
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "INSERT INTO empleados (nombres, apellidos, correo, departamento_id) VALUES (?,?,?,?)",
+                    Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, u.nombres());
+                ps.setString(2, u.apellidos());
+                ps.setString(3, u.username());
+                ps.setInt(4, u.departamentoId());
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("No se obtuvo el id del empleado creado.");
+                    empleadoId = keys.getInt(1);
                 }
-                try (PreparedStatement ps = cn.prepareStatement(
-                        "INSERT INTO usuarios (username, contrasena_hash, rol_id, empleado_id, activo) "
-                      + "VALUES (?,?,?,?,TRUE)")) {
-                    ps.setString(1, u.username());
-                    ps.setString(2, hash);
-                    ps.setInt(3, u.rolId());
-                    ps.setInt(4, empleadoId);
-                    ps.executeUpdate();
-                }
-                cn.commit();
-            } catch (SQLException e) {
-                cn.rollback();
-                throw e;
-            } finally {
-                cn.setAutoCommit(true);
             }
-        }
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "INSERT INTO usuarios (username, contrasena_hash, rol_id, empleado_id, activo) "
+                  + "VALUES (?,?,?,?,TRUE)")) {
+                ps.setString(1, u.username());
+                ps.setString(2, hash);
+                ps.setInt(3, u.rolId());
+                ps.setInt(4, empleadoId);
+                ps.executeUpdate();
+            }
+        });
     }
 
     /** Actualiza rol y estado del usuario, y nombres/departamento de su empleado. */
     public void actualizar(Usuario u) throws SQLException {
-        try (Connection cn = DataBaseConnection.getConnection()) {
-            cn.setAutoCommit(false);
-            try {
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "UPDATE usuarios SET rol_id = ?, activo = ? WHERE id = ?")) {
+                ps.setInt(1, u.rolId());
+                ps.setBoolean(2, u.activo());
+                ps.setInt(3, u.id());
+                ps.executeUpdate();
+            }
+            if (u.empleadoId() != null) {
                 try (PreparedStatement ps = cn.prepareStatement(
-                        "UPDATE usuarios SET rol_id = ?, activo = ? WHERE id = ?")) {
-                    ps.setInt(1, u.rolId());
-                    ps.setBoolean(2, u.activo());
-                    ps.setInt(3, u.id());
+                        "UPDATE empleados SET nombres = ?, apellidos = ?, departamento_id = ? WHERE id = ?")) {
+                    ps.setString(1, u.nombres());
+                    ps.setString(2, u.apellidos());
+                    ps.setInt(3, u.departamentoId());
+                    ps.setInt(4, u.empleadoId());
                     ps.executeUpdate();
                 }
-                if (u.empleadoId() != null) {
-                    try (PreparedStatement ps = cn.prepareStatement(
-                            "UPDATE empleados SET nombres = ?, apellidos = ?, departamento_id = ? WHERE id = ?")) {
-                        ps.setString(1, u.nombres());
-                        ps.setString(2, u.apellidos());
-                        ps.setInt(3, u.departamentoId());
-                        ps.setInt(4, u.empleadoId());
-                        ps.executeUpdate();
-                    }
-                }
-                cn.commit();
-            } catch (SQLException e) {
-                cn.rollback();
-                throw e;
-            } finally {
-                cn.setAutoCommit(true);
             }
-        }
+        });
     }
 
     public void cambiarPassword(int usuarioId, String hash) throws SQLException {
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement("UPDATE usuarios SET contrasena_hash = ? WHERE id = ?")) {
-            ps.setString(1, hash);
-            ps.setInt(2, usuarioId);
-            ps.executeUpdate();
-        }
+        DataBaseConnection.ejecutarSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "UPDATE usuarios SET contrasena_hash = ? WHERE id = ?")) {
+                ps.setString(1, hash);
+                ps.setInt(2, usuarioId);
+                ps.executeUpdate();
+            }
+        });
     }
 
     // ---------- Auxiliares ----------
@@ -183,4 +173,57 @@ public class UsuarioRepository {
                 rs.getInt("departamento_id"), rs.getString("departamento"),
                 rs.getBoolean("activo"));
     }
+    
+    /** Elimina la cuenta. Devuelve true si también se eliminó el empleado (no tenía historial). */
+    public boolean eliminar(int usuarioId, String usernameActual) throws SQLException {
+    final boolean[] empleadoBorrado = {false};
+    DataBaseConnection.transaccionSinResultado(cn -> {
+        Integer empleadoId;
+        boolean esAdminActivo;
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT u.username, u.empleado_id, (r.nombre = 'Administrador' AND u.activo = TRUE) "
+              + "FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = ? FOR UPDATE")) {
+            ps.setInt(1, usuarioId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next())
+                    throw new ReglaNegocioException("El usuario ya no existe (otro administrador pudo eliminarlo).");
+                if (rs.getString(1).equalsIgnoreCase(usernameActual))
+                    throw new ReglaNegocioException("No puedes eliminar tu propia cuenta.");
+                int e = rs.getInt(2);
+                empleadoId = rs.wasNull() ? null : e;
+                esAdminActivo = rs.getBoolean(3);
+            }
+        }
+        if (esAdminActivo) {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "SELECT COUNT(*) FROM usuarios u JOIN roles r ON r.id = u.rol_id "
+                  + "WHERE r.nombre = 'Administrador' AND u.activo = TRUE AND u.id <> ? FOR UPDATE")) {
+                ps.setInt(1, usuarioId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    if (rs.getInt(1) == 0)
+                        throw new ReglaNegocioException("No se puede eliminar al único administrador activo.");
+                }
+            }
+        }
+        try (PreparedStatement ps = cn.prepareStatement("DELETE FROM usuarios WHERE id = ?")) {
+            ps.setInt(1, usuarioId);
+            ps.executeUpdate();
+        }
+        if (empleadoId != null) {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "DELETE FROM empleados WHERE id = ? "
+                  + "AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE empleado_id = ?) "
+                  + "AND NOT EXISTS (SELECT 1 FROM equipos WHERE levantado_por_id = ?) "
+                  + "AND NOT EXISTS (SELECT 1 FROM mantenimientos WHERE realizado_por_id = ?)")) {
+                ps.setInt(1, empleadoId);
+                ps.setInt(2, empleadoId);
+                ps.setInt(3, empleadoId);
+                ps.setInt(4, empleadoId);
+                empleadoBorrado[0] = ps.executeUpdate() > 0;
+            }
+        }
+    });
+    return empleadoBorrado[0];
+ }
 }

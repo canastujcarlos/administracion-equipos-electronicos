@@ -15,10 +15,10 @@ import main.java.com.aliprinsa.administracion.gusto.config.DataBaseConnection;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.DatosComputo;
 import main.java.com.aliprinsa.administracion.gusto.model.Equipo;
+import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
+import main.java.com.aliprinsa.administracion.gusto.util.TiposEquipo;
 
 public class EquipoRepository {
-
-    /** Nombre del estado funcional al que pasa un equipo dado de baja (debe existir en la BD). */
 
     private static final String SELECT_BASE =
           "SELECT eq.id, eq.codigo_inventario, eq.tipo_equipo_id, te.nombre AS tipo, "
@@ -66,14 +66,16 @@ public class EquipoRepository {
 
     /** texto, tipoId y estadoFuncionalId son filtros opcionales (null o 0 = sin filtro). */
     public List<Equipo> listar(String texto, Integer tipoId, Integer estadoFuncionalId) throws SQLException {
-        StringBuilder sql = new StringBuilder(SELECT_BASE).append("WHERE 1=1 ");
+        // Solo computadoras (Laptop/Desktop): lo demas vive en Dispositivos
+        StringBuilder sql = new StringBuilder(SELECT_BASE)
+                .append("WHERE eq.eliminado = 0 AND te.nombre IN ").append(TiposEquipo.SQL_IN).append(" ");
         List<Object> params = new ArrayList<>();
 
         if (texto != null && !texto.isBlank()) {
             sql.append("AND (eq.codigo_inventario LIKE ? OR eq.modelo LIKE ? OR eq.numero_serie LIKE ? "
                      + "OR eq.hostname LIKE ? OR m.nombre LIKE ? OR eq.mac_address LIKE ? "
                      + "OR eq.ip_address LIKE ?) ");
-            String like = "%" + texto.trim() + "%";
+            String like = SqlUtil.like(texto);
             for (int i = 0; i < 7; i++) params.add(like);
         }
         if (tipoId != null && tipoId > 0) {
@@ -85,146 +87,258 @@ public class EquipoRepository {
             params.add(estadoFuncionalId);
         }
         sql.append("ORDER BY eq.codigo_inventario");
+        final String consulta = sql.toString();
 
-        List<Equipo> lista = new ArrayList<>();
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) lista.add(mapear(rs));
+        return DataBaseConnection.ejecutar(cn -> {
+            List<Equipo> lista = new ArrayList<>();
+            try (PreparedStatement ps = cn.prepareStatement(consulta)) {
+                for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) lista.add(mapear(rs));
+                }
             }
-        }
-        return lista;
+            return lista;
+        });
     }
 
     public List<Catalogo> catalogo(String tabla) throws SQLException {
-        // lista blanca: el nombre de tabla no se puede parametrizar, asi evitamos SQL injection
+        // lista blanca: el nombre de tabla no se puede parametrizar (evita SQL injection)
         Set<String> permitidas = Set.of("tipos_equipo", "marcas", "ubicaciones", "sedes",
                                         "estados_fisicos", "estados_funcionales", "sistemas_operativos");
         if (!permitidas.contains(tabla)) throw new IllegalArgumentException("Catalogo no permitido: " + tabla);
+        final String sql = "SELECT id, nombre FROM " + tabla + " ORDER BY nombre";
 
-        List<Catalogo> lista = new ArrayList<>();
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement("SELECT id, nombre FROM " + tabla + " ORDER BY nombre");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) lista.add(new Catalogo(rs.getInt("id"), rs.getString("nombre")));
-        }
-        return lista;
-    }
-
-    /** Ubicaciones de una sede (para el combo en cascada Sede -> Ubicacion). sedeId null = todas. */
-    public List<Catalogo> ubicacionesPorSede(Integer sedeId) throws SQLException {
-        String sql = "SELECT id, nombre FROM ubicaciones "
-                   + (sedeId == null ? "" : "WHERE sede_id = ? ") + "ORDER BY nombre";
-        List<Catalogo> lista = new ArrayList<>();
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql)) {
-            if (sedeId != null) ps.setInt(1, sedeId);
-            try (ResultSet rs = ps.executeQuery()) {
+        return DataBaseConnection.ejecutar(cn -> {
+            List<Catalogo> lista = new ArrayList<>();
+            try (PreparedStatement ps = cn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) lista.add(new Catalogo(rs.getInt("id"), rs.getString("nombre")));
             }
-        }
-        return lista;
+            return lista;
+        });
     }
 
-    /** Verifica duplicados de codigo_inventario, numero_serie o mac_address (excluyendo al propio equipo al editar). */
+    /** Ubicaciones de una sede (sugerencias del combo). sedeId null = todas. */
+    public List<Catalogo> ubicacionesPorSede(Integer sedeId) throws SQLException {
+        final String sql = "SELECT id, nombre FROM ubicaciones "
+                         + (sedeId == null ? "" : "WHERE sede_id = ? ") + "ORDER BY nombre";
+        return DataBaseConnection.ejecutar(cn -> {
+            List<Catalogo> lista = new ArrayList<>();
+            try (PreparedStatement ps = cn.prepareStatement(sql)) {
+                if (sedeId != null) ps.setInt(1, sedeId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) lista.add(new Catalogo(rs.getInt("id"), rs.getString("nombre")));
+                }
+            }
+            return lista;
+        });
+    }
+
+    /** Duplicados de codigo_inventario, numero_serie o mac_address (excluye al propio equipo al editar). */
     public boolean existe(String campo, String valor, Integer excluirId) throws SQLException {
         Set<String> permitidos = Set.of("codigo_inventario", "numero_serie", "mac_address");
         if (!permitidos.contains(campo)) throw new IllegalArgumentException("Campo no permitido: " + campo);
+        final String sql = "SELECT 1 FROM equipos WHERE " + campo + " = ? AND id <> ?";
 
-        String sql = "SELECT 1 FROM equipos WHERE " + campo + " = ? AND id <> ?";
-        try (Connection cn = DataBaseConnection.getConnection();
-             PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setString(1, valor);
-            ps.setInt(2, excluirId == null ? -1 : excluirId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+        return DataBaseConnection.ejecutar(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(sql)) {
+                ps.setString(1, valor);
+                ps.setInt(2, excluirId == null ? -1 : excluirId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
             }
-        }
+        });
     }
 
     // ---------- Escritura ----------
 
     /** Inserta el equipo y, si trae datos de computo, su fila en equipos_computo. Todo o nada. */
     public void insertar(Equipo e, String usernameActual) throws SQLException {
-        try (Connection cn = DataBaseConnection.getConnection()) {
-            cn.setAutoCommit(false);
-            try {
-                int levantadoPor = empleadoIdDe(cn, usernameActual);
-                int nuevoId;
-                try (PreparedStatement ps = cn.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
-                    int i = enlazarEquipo(ps, e);
-                    ps.setInt(i, levantadoPor);
-                    ps.executeUpdate();
-                    try (ResultSet keys = ps.getGeneratedKeys()) {
-                        keys.next();
-                        nuevoId = keys.getInt(1);
-                    }
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            validarEstadoFuncional(cn, null, e.estadoFuncionalId());   // un equipo nuevo no nace de baja
+            int levantadoPor = empleadoIdDe(cn, usernameActual);
+            Integer ubicacionId = resolverUbicacion(cn, e.sede(), e.ubicacion());
+            int nuevoId;
+            try (PreparedStatement ps = cn.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
+                int i = enlazarEquipo(ps, e, ubicacionId);
+                ps.setInt(i, levantadoPor);
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("No se obtuvo el id del equipo creado.");
+                    nuevoId = keys.getInt(1);
                 }
-                guardarComputo(cn, nuevoId, e.computo());
-                cn.commit();
-            } catch (SQLException | RuntimeException ex) {
-                cn.rollback();
-                throw ex;
-            } finally {
-                cn.setAutoCommit(true);
             }
-        }
+            guardarComputo(cn, nuevoId, e.computo());
+        });
     }
 
-    /** Actualiza el equipo y sus datos de computo (si vienen). Todo o nada. */
+    /** Actualiza el equipo y sus datos de computo. Todo o nada. */
     public void actualizar(Equipo e) throws SQLException {
-        try (Connection cn = DataBaseConnection.getConnection()) {
-            cn.setAutoCommit(false);
-            try {
-                try (PreparedStatement ps = cn.prepareStatement(SQL_UPDATE)) {
-                    int i = enlazarEquipo(ps, e);
-                    ps.setInt(i, e.id());
-                    ps.executeUpdate();
-                }
-                guardarComputo(cn, e.id(), e.computo());
-                cn.commit();
-            } catch (SQLException | RuntimeException ex) {
-                cn.rollback();
-                throw ex;
-            } finally {
-                cn.setAutoCommit(true);
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            validarEstadoFuncional(cn, e.id(), e.estadoFuncionalId());  // la baja/recuperacion solo por sus botones
+            Integer ubicacionId = resolverUbicacion(cn, e.sede(), e.ubicacion());
+            try (PreparedStatement ps = cn.prepareStatement(SQL_UPDATE)) {
+                int i = enlazarEquipo(ps, e, ubicacionId);
+                ps.setInt(i, e.id());
+                ps.executeUpdate();
             }
-        }
+            guardarComputo(cn, e.id(), e.computo());
+        });
     }
 
-    /** Baja logica: pasa al estado con codigo 'BAJA' y cierra su asignacion vigente. Todo o nada. */
-    public void darDeBaja(int equipoId) throws SQLException {
-    try (Connection cn = DataBaseConnection.getConnection()) {
-        cn.setAutoCommit(false);
-        try {
+    /** Baja logica: pasa al estado 'BAJA' y cierra su asignacion vigente. Todo o nada.
+     *  Devuelve true si se aplico la baja; false si el equipo ya estaba dado de baja. */
+    public boolean darDeBaja(int equipoId) throws SQLException {
+        final boolean[] aplicada = {false};
+        DataBaseConnection.transaccionSinResultado(cn -> {
             int filas;
             try (PreparedStatement ps = cn.prepareStatement(
                     "UPDATE equipos SET estado_funcional_id = "
-                  + "(SELECT id FROM estados_funcionales WHERE codigo = 'BAJA') WHERE id = ?")) {
+                  + "(SELECT id FROM estados_funcionales WHERE codigo = 'BAJA') "
+                  + "WHERE id = ? AND eliminado = 0 AND estado_funcional_id <> "
+                  + "(SELECT id FROM estados_funcionales WHERE codigo = 'BAJA')")) {
                 ps.setInt(1, equipoId);
                 filas = ps.executeUpdate();
             }
-            if (filas == 0) throw new SQLException("No se encontró el equipo a dar de baja.");
 
+            if (filas == 0) {
+                // 0 filas: o el equipo no existe, o ya estaba de baja (o fue eliminado)
+                try (PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM equipos WHERE id = ?")) {
+                    ps.setInt(1, equipoId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("No se encontró el equipo a dar de baja.");
+                    }
+                }
+                return;
+            }
+
+            // GREATEST: si la asignacion empieza en fecha futura, fecha_fin nunca queda antes del inicio
             try (PreparedStatement ps = cn.prepareStatement(
-                    "UPDATE asignaciones SET fecha_fin = CURDATE() WHERE equipo_id = ? AND fecha_fin IS NULL")) {
+                    "UPDATE asignaciones SET fecha_fin = GREATEST(CURDATE(), fecha_inicio), cerrada_por_baja = 1 "
+                  + "WHERE equipo_id = ? AND fecha_fin IS NULL")) {
                 ps.setInt(1, equipoId);
                 ps.executeUpdate();
             }
-            cn.commit();
-        } catch (SQLException ex) {
-            cn.rollback();
-            throw ex;
-        } finally {
-            cn.setAutoCommit(true);
-        }
+            aplicada[0] = true;
+        });
+        return aplicada[0];
     }
-}
-    // ---------- Auxiliares ----------
+
+    /** Recupera un equipo dado de baja, lo deja en el estado indicado y reabre la asignacion
+     *  que cerro la baja. Devuelve true si se recupero; false si no existe, no estaba de baja
+     *  o ya fue eliminado. */
+    public boolean recuperar(int equipoId, int estadoFuncionalId) throws SQLException {
+        final boolean[] aplicada = {false};
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "UPDATE equipos SET estado_funcional_id = ? "
+                  + "WHERE id = ? AND eliminado = 0 AND estado_funcional_id = "
+                  + "(SELECT id FROM estados_funcionales WHERE codigo = 'BAJA') "
+                  + "AND ? <> (SELECT id FROM estados_funcionales WHERE codigo = 'BAJA')")) {   // el destino nunca puede ser BAJA
+                ps.setInt(1, estadoFuncionalId);
+                ps.setInt(2, equipoId);
+                ps.setInt(3, estadoFuncionalId);
+                aplicada[0] = ps.executeUpdate() > 0;
+            }
+            if (!aplicada[0]) return;
+
+            // Solo se reabre si el equipo no tiene ya una asignacion vigente
+            boolean yaTieneVigente;
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "SELECT 1 FROM asignaciones WHERE equipo_id = ? AND fecha_fin IS NULL")) {
+                ps.setInt(1, equipoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    yaTieneVigente = rs.next();
+                }
+            }
+            if (!yaTieneVigente) {
+                // Solo se reabre la ULTIMA asignacion cerrada por baja
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "UPDATE asignaciones SET fecha_fin = NULL, cerrada_por_baja = 0 "
+                      + "WHERE id = (SELECT id FROM (SELECT id FROM asignaciones "
+                      + "WHERE equipo_id = ? AND cerrada_por_baja = 1 "
+                      + "ORDER BY id DESC LIMIT 1) t)")) {
+                    ps.setInt(1, equipoId);
+                    ps.executeUpdate();
+                }
+            }
+            // Se limpia cualquier marca que haya quedado sin usar
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "UPDATE asignaciones SET cerrada_por_baja = 0 "
+                  + "WHERE equipo_id = ? AND cerrada_por_baja = 1")) {
+                ps.setInt(1, equipoId);
+                ps.executeUpdate();
+            }
+        });
+        return aplicada[0];
+    }
+
+    /** Eliminacion logica: solo si el equipo esta dado de baja y no fue eliminado antes. */
+    public boolean eliminar(int equipoId, String motivo) throws SQLException {
+        final boolean[] aplicada = {false};
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "UPDATE equipos SET eliminado = 1, motivo_eliminacion = ?, fecha_eliminacion = CURDATE() "
+                  + "WHERE id = ? AND eliminado = 0 AND estado_funcional_id = "
+                  + "(SELECT id FROM estados_funcionales WHERE codigo = 'BAJA')")) {
+                ps.setString(1, motivo);
+                ps.setInt(2, equipoId);
+                aplicada[0] = ps.executeUpdate() > 0;
+            }
+        });
+        return aplicada[0];
+    }
+
+    // ---------- Auxiliares (reciben la conexion de la tarea en curso) ----------
+
+    /**
+     * Garantiza que la BAJA y la RECUPERACION solo ocurran por darDeBaja() y recuperar(), que son
+     * las que cierran y reabren la asignacion. Al guardar el formulario:
+     *  - un equipo nuevo no puede crearse dado de baja;
+     *  - un equipo activo no puede pasar a baja;
+     *  - un equipo de baja no puede salir de baja (puede editarse mientras siga en baja);
+     *  - un equipo eliminado (o inexistente) no se puede editar.
+     * Bloquea la fila del equipo (FOR UPDATE) para que otra PC no cambie su estado a la vez.
+     * equipoId null = alta.
+     */
+    private void validarEstadoFuncional(Connection cn, Integer equipoId, int nuevoEstadoId) throws SQLException {
+        boolean nuevoEsBaja;
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT 1 FROM estados_funcionales WHERE id = ? AND codigo = 'BAJA'")) {
+            ps.setInt(1, nuevoEstadoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                nuevoEsBaja = rs.next();
+            }
+        }
+        if (equipoId == null) {
+            if (nuevoEsBaja)
+                throw new ReglaNegocioException(
+                        "Un equipo nuevo no puede registrarse dado de baja. Guárdalo y luego usa \"Dar de baja\".");
+            return;
+        }
+        boolean actualEsBaja;
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT efu.codigo, eq.eliminado FROM equipos eq "
+              + "JOIN estados_funcionales efu ON efu.id = eq.estado_funcional_id "
+              + "WHERE eq.id = ? FOR UPDATE OF eq")) {
+            ps.setInt(1, equipoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next() || rs.getBoolean(2))
+                    throw new ReglaNegocioException("El equipo ya no existe o fue eliminado por otro usuario.");
+                actualEsBaja = "BAJA".equals(rs.getString(1));
+            }
+        }
+        if (nuevoEsBaja && !actualEsBaja)
+            throw new ReglaNegocioException(
+                    "Para dar de baja un equipo usa el botón \"Dar de baja\": así también se cierra su asignación.");
+        if (!nuevoEsBaja && actualEsBaja)
+            throw new ReglaNegocioException(
+                    "El equipo está dado de baja. Usa el botón \"Recuperar\" para devolverlo a servicio.");
+    }
 
     /** Parametros comunes de INSERT y UPDATE (17). Devuelve el siguiente indice libre. */
-    private int enlazarEquipo(PreparedStatement ps, Equipo e) throws SQLException {
+    private int enlazarEquipo(PreparedStatement ps, Equipo e, Integer ubicacionId) throws SQLException {
         int i = 1;
         ps.setString(i++, e.codigoInventario());
         ps.setInt(i++, e.tipoId());
@@ -234,7 +348,7 @@ public class EquipoRepository {
         ps.setString(i++, e.hostname());
         ps.setString(i++, e.macAddress());
         ps.setString(i++, e.ipAddress());
-        setIntNullable(ps, i++, e.ubicacionId());
+        setIntNullable(ps, i++, ubicacionId);
         ps.setInt(i++, e.estadoFisicoId());
         ps.setInt(i++, e.estadoFuncionalId());
         ps.setBoolean(i++, e.requiereAtencion());
@@ -246,9 +360,47 @@ public class EquipoRepository {
         return i;
     }
 
-    /** Crea o actualiza la fila de equipos_computo. Si c es null no toca nada. */
+    /**
+     * Sede y ubicacion escritas a mano: devuelve el id de la ubicacion, creando la sede y/o la
+     * ubicacion si no existen. Atomico (INSERT ... ON DUPLICATE KEY).
+     * Requiere UNIQUE(nombre) en sedes y UNIQUE(sede_id, nombre) en ubicaciones.
+     * El service garantiza que, si hay ubicacion, tambien hay sede.
+     */
+    private Integer resolverUbicacion(Connection cn, String sede, String ubicacion) throws SQLException {
+        if (ubicacion == null) return null;
+        if (sede == null) throw new IllegalArgumentException("Indica la sede de la ubicación.");
+
+        int sedeId = upsertId(cn,
+                "INSERT INTO sedes (nombre) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+                sede, null);
+        return upsertId(cn,
+                "INSERT INTO ubicaciones (nombre, sede_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+                ubicacion, sedeId);
+    }
+
+    /** Ejecuta el upsert y devuelve el id de la fila (nueva o existente) en la MISMA conexion. */
+    private int upsertId(Connection cn, String sql, String nombre, Integer sedeId) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, nombre);
+            if (sedeId != null) ps.setInt(2, sedeId);
+            ps.executeUpdate();
+        }
+        try (PreparedStatement ps = cn.prepareStatement("SELECT LAST_INSERT_ID()");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        }
+        throw new SQLException("No se pudo obtener el id de \"" + nombre + "\".");
+    }
+
+    /** Crea o actualiza la fila de equipos_computo. Si c es null (no es PC o quedo vacio) la elimina. */
     private void guardarComputo(Connection cn, int equipoId, DatosComputo c) throws SQLException {
-        if (c == null) return;
+        if (c == null) {
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM equipos_computo WHERE equipo_id = ?")) {
+                ps.setInt(1, equipoId);
+                ps.executeUpdate();
+            }
+            return;
+        }
         String sql = "INSERT INTO equipos_computo (equipo_id, procesador, ram_gb, tipo_disco, "
                    + "capacidad_disco_gb, so_id, version_so, dominio_grupo, antivirus) "
                    + "VALUES (?,?,?,?,?,?,?,?,?) "
@@ -271,7 +423,7 @@ public class EquipoRepository {
         }
     }
 
-    /** empleado_id del usuario logueado; si no se puede determinar, usa el primer empleado. */
+    /** empleado_id del usuario logueado. Si no se puede identificar, se rechaza: nunca se atribuye a otra persona. */
     private int empleadoIdDe(Connection cn, String username) throws SQLException {
         if (username != null) {
             try (PreparedStatement ps = cn.prepareStatement(
@@ -282,11 +434,7 @@ public class EquipoRepository {
                 }
             }
         }
-        try (PreparedStatement ps = cn.prepareStatement("SELECT MIN(id) FROM empleados");
-             ResultSet rs = ps.executeQuery()) {
-            if (rs.next() && rs.getInt(1) > 0) return rs.getInt(1);
-        }
-        throw new SQLException("No hay empleados registrados para asociar el equipo.");
+        throw new ReglaNegocioException("No se pudo identificar a tu usuario. Cierra sesión e inicia de nuevo.");
     }
 
     private Equipo mapear(ResultSet rs) throws SQLException {
@@ -336,7 +484,7 @@ public class EquipoRepository {
 
     private static LocalDate aLocalDate(Date d) {
         return d == null ? null : d.toLocalDate();
-    }   
+    }
 
     private static void setDateNullable(PreparedStatement ps, int idx, LocalDate d) throws SQLException {
         if (d == null) ps.setNull(idx, Types.DATE); else ps.setDate(idx, Date.valueOf(d));

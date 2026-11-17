@@ -3,12 +3,16 @@ package main.java.com.aliprinsa.administracion.gusto.controller;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
@@ -22,12 +26,13 @@ import main.java.com.aliprinsa.administracion.gusto.model.DatosComputo;
 import main.java.com.aliprinsa.administracion.gusto.model.Equipo;
 import main.java.com.aliprinsa.administracion.gusto.repository.EquipoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.EquipoService;
+import main.java.com.aliprinsa.administracion.gusto.util.EstadosFuncionales;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
+import main.java.com.aliprinsa.administracion.gusto.util.TiposEquipo;
 
 public class EquipoFormController {
-
-    /** Tipos de equipo que muestran el bloque "Datos de computo". Ajusta la lista si hace falta. */
-    private static final Set<String> TIPOS_CON_COMPUTO = Set.of("Laptop", "Desktop");
 
     @FXML private Label lblTitulo, lblError, lblLevantadoPor;
 
@@ -35,48 +40,58 @@ public class EquipoFormController {
     @FXML private TextField txtCodigo, txtModelo, txtSerie, txtHostname, txtMac, txtIp;
     @FXML private ComboBox<Catalogo> cmbTipo, cmbMarca;
 
-    // Ubicacion y estado
-    @FXML private ComboBox<Catalogo> cmbSede, cmbUbicacion, cmbEstadoFisico, cmbEstadoFuncional;
+    // Ubicacion y estado (sede y ubicacion son combos EDITABLES: se elige o se escribe)
+    @FXML private ComboBox<String> cmbSede, cmbUbicacion;
+    @FXML private ComboBox<Catalogo> cmbEstadoFisico, cmbEstadoFuncional;
     @FXML private CheckBox chkRequiereAtencion;
 
     // Fechas
     @FXML private DatePicker dpLevantamiento, dpCompra, dpGarantia;
 
-    // Datos de computo
+    // Datos de computo (solo PC: ver TiposEquipo)
     @FXML private VBox boxComputo;
-    @FXML private TextField txtProcesador, txtRam, txtCapacidadDisco, txtVersionSo, txtDominio, txtAntivirus;
-    @FXML private ComboBox<String> cmbTipoDisco;
+    @FXML private TextField txtProcesador, txtRam, txtCapacidadDisco, txtVersionSo, txtAntivirus;
+    @FXML private ComboBox<String> cmbTipoDisco, cmbDominio;
     @FXML private ComboBox<Catalogo> cmbSo;
 
     @FXML private TextArea txtAccesorios, txtObservaciones;
 
     private final EquipoService service = new EquipoService(new EquipoRepository());
+    private final Map<String, Integer> sedeIds = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private Equipo equipoEditado;          // null = alta
-    private Integer ubicacionPendiente;    // ubicacion a seleccionar cuando termine de cargar la lista de la sede
+    private Integer sedeSolicitada;        // sede cuyas ubicaciones se estan mostrando (evita respuestas tardias)
     private boolean guardado = false;
+    private boolean ocupado = false;   // evita doble clic mientras se guarda
 
     public boolean seGuardo() { return guardado; }
 
     @FXML
     private void initialize() {
-        cmbTipoDisco.setItems(FXCollections.observableArrayList("SSD", "HDD", "NVMe"));
+        cmbTipoDisco.setItems(FXCollections.observableArrayList(EquipoService.TIPOS_DISCO));
 
-        // El bloque de computo solo aparece (y ocupa espacio) para Laptop / Desktop
+        cmbDominio.setEditable(true);
+        cmbDominio.setItems(FXCollections.observableArrayList(EquipoService.DOMINIOS));
+
+        // El bloque de computo solo aparece (y ocupa espacio) para equipos tipo PC
         boxComputo.managedProperty().bind(boxComputo.visibleProperty());
         boxComputo.setVisible(false);
         cmbTipo.getSelectionModel().selectedItemProperty().addListener((obs, ant, tipo) ->
-                boxComputo.setVisible(tipo != null && TIPOS_CON_COMPUTO.contains(tipo.nombre())));
+                boxComputo.setVisible(tipo != null && TiposEquipo.requiereComputo(tipo.nombre())));
 
-        // Sede -> Ubicacion en cascada
-        cmbSede.getSelectionModel().selectedItemProperty().addListener((obs, ant, sede) -> {
-            if (sede != null) cargarUbicaciones(sede.id() == 0 ? null : sede.id());
-        });
+        // Sede y ubicacion: se puede elegir de la lista o escribir una nueva
+        cmbSede.setEditable(true);
+        cmbSede.setPromptText("Elige o escribe la sede");
+        cmbUbicacion.setEditable(true);
+        cmbUbicacion.setPromptText("Elige o escribe la ubicación");
+
+        // Al escribir/elegir una sede existente se sugieren sus ubicaciones
+        cmbSede.getEditor().textProperty().addListener((obs, ant, txt) -> sedeCambio(txt));
     }
 
     /** Llamar justo despues de cargar el FXML. null = nuevo equipo. */
     public void setEquipo(Equipo e) {
         this.equipoEditado = e;
-        lblTitulo.setText(e == null ? "Nuevo equipo" : "Editar equipo " + e.codigoInventario());
+        lblTitulo.setText(e == null ? "Nueva computadora" : "Editar computadora " + e.codigoInventario());
 
         if (e == null) {
             dpLevantamiento.setValue(LocalDate.now());
@@ -102,42 +117,62 @@ public class EquipoFormController {
             List<List<Catalogo>> c = task.getValue();
             cmbTipo.setItems(FXCollections.observableArrayList(c.get(0)));
             cmbMarca.setItems(FXCollections.observableArrayList(c.get(1)));
-            cmbSede.setItems(conOpcion("— Sin sede —", c.get(2)));
+
+            sedeIds.clear();
+            List<String> nombresSedes = new ArrayList<>();
+            for (Catalogo s : c.get(2)) {
+                sedeIds.put(s.nombre(), s.id());
+                nombresSedes.add(s.nombre());
+            }
+            ponerItems(cmbSede, nombresSedes);
+
             cmbEstadoFisico.setItems(FXCollections.observableArrayList(c.get(3)));
-            cmbEstadoFuncional.setItems(FXCollections.observableArrayList(c.get(4)));
+            // La BAJA y la RECUPERACION se hacen con sus botones en la lista de equipos (cierran y
+            // reabren la asignacion). Aqui no se ofrece "Fuera de servicio"; si el equipo YA esta de
+            // baja se muestra bloqueado, para poder editar sus demas datos sin sacarlo de baja.
+            boolean enBaja = equipoEditado != null && esBaja(equipoEditado.estadoFuncional());
+            List<Catalogo> estados = enBaja ? c.get(4)
+                    : c.get(4).stream().filter(x -> !esBaja(x.nombre())).toList();
+            cmbEstadoFuncional.setItems(FXCollections.observableArrayList(estados));
+            cmbEstadoFuncional.setDisable(enBaja);
             cmbSo.setItems(conOpcion("— Sin definir —", c.get(5)));
 
             if (equipoEditado != null) llenarCampos(equipoEditado);
             else valoresPorDefecto();
         });
-        task.setOnFailed(ev -> mostrarError("No se pudieron cargar los catálogos: " + task.getException().getMessage()));
-        new Thread(task, "equipo-form-catalogos").start();
+        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+        TareasBD.ejecutar(task);
     }
 
-    private void cargarUbicaciones(Integer sedeId) {
+    /** Se llama cada vez que cambia el texto de la sede. Solo consulta si coincide con una sede existente. */
+    private void sedeCambio(String texto) {
+        Integer id = texto == null ? null : sedeIds.get(texto.trim());
+        if (Objects.equals(id, sedeSolicitada)) return;
+        sedeSolicitada = id;
+        if (id == null) ponerItems(cmbUbicacion, List.of());
+        else cargarUbicaciones(id);
+    }
+
+    private void cargarUbicaciones(int sedeId) {
         Task<List<Catalogo>> task = new Task<>() {
             @Override protected List<Catalogo> call() throws Exception {
                 return service.ubicacionesPorSede(sedeId);
             }
         };
         task.setOnSucceeded(ev -> {
-            cmbUbicacion.setItems(conOpcion("— Sin ubicación —", task.getValue()));
-            if (ubicacionPendiente != null) {
-                seleccionar(cmbUbicacion, ubicacionPendiente);
-                ubicacionPendiente = null;
-            }
-            if (cmbUbicacion.getSelectionModel().isEmpty()) cmbUbicacion.getSelectionModel().selectFirst();
+            if (!Objects.equals(sedeSolicitada, sedeId)) return;   // el usuario ya cambio de sede
+            List<String> nombres = new ArrayList<>();
+            for (Catalogo u : task.getValue()) nombres.add(u.nombre());
+            ponerItems(cmbUbicacion, nombres);
         });
-        task.setOnFailed(ev -> mostrarError("No se pudieron cargar las ubicaciones: " + task.getException().getMessage()));
-        new Thread(task, "equipo-form-ubicaciones").start();
+        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+        TareasBD.ejecutar(task);
     }
 
     private void valoresPorDefecto() {
         // Se elige por NOMBRE porque los catalogos llegan ordenados alfabeticamente
         seleccionarPorNombre(cmbEstadoFuncional, "Operativo");
         seleccionarPorNombre(cmbEstadoFisico, "Bueno");
-        ubicacionPendiente = null;
-        cmbSede.getSelectionModel().selectFirst();      // dispara la carga de ubicaciones
         cmbSo.getSelectionModel().selectFirst();
     }
 
@@ -162,16 +197,9 @@ public class EquipoFormController {
         seleccionar(cmbEstadoFisico, e.estadoFisicoId());
         seleccionar(cmbEstadoFuncional, e.estadoFuncionalId());
 
-        // Sede (por nombre) y, al terminar de cargar sus ubicaciones, la ubicacion del equipo
-        ubicacionPendiente = e.ubicacionId();
-        Catalogo sede = null;
-        if (e.sede() != null) {
-            for (Catalogo s : cmbSede.getItems()) {
-                if (s.nombre().equals(e.sede())) { sede = s; break; }
-            }
-        }
-        if (sede != null) cmbSede.getSelectionModel().select(sede);
-        else cmbSede.getSelectionModel().selectFirst();
+        // Sede y ubicacion como texto (al fijar la sede se cargan sus ubicaciones sugeridas)
+        fijarTexto(cmbUbicacion, e.ubicacion());
+        fijarTexto(cmbSede, e.sede());
 
         DatosComputo c = e.computo();
         if (c != null) {
@@ -181,7 +209,7 @@ public class EquipoFormController {
             txtCapacidadDisco.setText(c.capacidadDiscoGb() == null ? "" : String.valueOf(c.capacidadDiscoGb()));
             if (c.soId() != null) seleccionar(cmbSo, c.soId()); else cmbSo.getSelectionModel().selectFirst();
             txtVersionSo.setText(c.versionSo());
-            txtDominio.setText(c.dominioGrupo());
+            fijarTexto(cmbDominio, c.dominioGrupo());
             txtAntivirus.setText(c.antivirus());
         } else {
             cmbSo.getSelectionModel().selectFirst();
@@ -192,11 +220,12 @@ public class EquipoFormController {
 
     @FXML
     private void guardar() {
+        if (ocupado) return;
         lblError.setText("");
 
         final DatosComputo computo;
         try {
-            computo = boxComputo.isVisible() ? leerComputo() : null;
+            computo = boxComputo.isVisible() ? leerComputo() : null;   // no es PC -> sin datos de computo
         } catch (IllegalArgumentException ex) {
             mostrarError(ex.getMessage());
             return;
@@ -212,8 +241,8 @@ public class EquipoFormController {
                 txtHostname.getText(),
                 txtMac.getText(),
                 txtIp.getText(),
-                idOpcional(cmbUbicacion), null,
-                null,                                   // sede: se deduce de la ubicacion
+                null, textoDe(cmbUbicacion),            // ubicacionId, ubicacion (texto)
+                textoDe(cmbSede),                       // sede (texto): el repository busca o crea ambas
                 idDe(cmbEstadoFisico), null,
                 idDe(cmbEstadoFuncional), null,
                 chkRequiereAtencion.isSelected(),
@@ -225,8 +254,19 @@ public class EquipoFormController {
                 null, null, null,                       // responsable, departamento, levantadoPor: solo lectura
                 computo);
 
+        // Si el equipo tenia datos de computo y ya no los tendra (cambio a un tipo que no es PC, o
+        // se vaciaron), se pide confirmacion: al guardar se borran de la base de datos.
+        if (equipoEditado != null && equipoEditado.computo() != null && computo == null) {
+            Alert conf = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Esta computadora tiene datos de cómputo (CPU, RAM, disco, sistema operativo...) y al guardar "
+                  + "se borrarán.\n\n¿Continuar?", ButtonType.YES, ButtonType.NO);
+            conf.setHeaderText("Se borrarán los datos de cómputo");
+            if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+        }
+
         // Username (correo) del usuario logueado; si es null el equipo se asocia al primer empleado
         final String usernameActual = SesionActual.getUsername();
+        ocupado = true;
 
         Task<Void> task = new Task<>() {
             @Override protected Void call() throws Exception {
@@ -239,11 +279,11 @@ public class EquipoFormController {
             ((Stage) lblError.getScene().getWindow()).close();
         });
         task.setOnFailed(ev -> {
-            Throwable t = task.getException();
-            if (t instanceof IllegalArgumentException) mostrarError(t.getMessage());   // regla de negocio
-            else { t.printStackTrace(); mostrarError("Error al guardar: " + t.getMessage()); }
+            ocupado = false;
+            // Regla de negocio: su texto. Inesperado: código de error y detalle en gusto.log
+            mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException()));
         });
-        new Thread(task, "equipo-guardar").start();
+        TareasBD.ejecutar(task);
     }
 
     private DatosComputo leerComputo() {
@@ -255,7 +295,7 @@ public class EquipoFormController {
                 entero(txtCapacidadDisco, "La capacidad del disco"),
                 (so == null || so.id() == 0) ? null : so.id(), null,
                 txtVersionSo.getText(),
-                txtDominio.getText(),
+                textoDe(cmbDominio),
                 txtAntivirus.getText());
     }
 
@@ -288,16 +328,32 @@ public class EquipoFormController {
         return cmb.getValue() == null ? 0 : cmb.getValue().id();
     }
 
-    /** Id del combo, o null si esta vacio o en la opcion "— Sin ... —": para campos opcionales. */
-    private static Integer idOpcional(ComboBox<Catalogo> cmb) {
-        Catalogo c = cmb.getValue();
-        return (c == null || c.id() == 0) ? null : c.id();
+    /** Texto de un combo editable (lo escrito, aunque no se haya confirmado con Enter); null si esta vacio. */
+    private static String textoDe(ComboBox<String> cmb) {
+        String t = cmb.getEditor().getText();
+        return (t == null || t.isBlank()) ? null : t.trim();
+    }
+
+    private static void fijarTexto(ComboBox<String> cmb, String s) {
+        cmb.setValue(s);
+        cmb.getEditor().setText(s == null ? "" : s);
+    }
+
+    /** Cambia las sugerencias de un combo editable sin perder lo que el usuario ya escribio. */
+    private static void ponerItems(ComboBox<String> cmb, List<String> items) {
+        String texto = cmb.getEditor().getText();
+        cmb.setItems(FXCollections.observableArrayList(items));
+        cmb.getEditor().setText(texto == null ? "" : texto);
     }
 
     private static void seleccionar(ComboBox<Catalogo> cmb, int id) {
         for (Catalogo c : cmb.getItems()) {
             if (c.id() == id) { cmb.getSelectionModel().select(c); return; }
         }
+    }
+
+    private static boolean esBaja(String estadoFuncional) {
+        return EstadosFuncionales.categoria(estadoFuncional) == EstadosFuncionales.Categoria.BAJA;
     }
 
     private static void seleccionarPorNombre(ComboBox<Catalogo> cmb, String nombre) {

@@ -16,7 +16,9 @@ import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Mantenimiento;
 import main.java.com.aliprinsa.administracion.gusto.repository.MantenimientoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.MantenimientoService;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 
 public class MantenimientoFormController {
 
@@ -29,6 +31,7 @@ public class MantenimientoFormController {
     private final MantenimientoService service = new MantenimientoService(new MantenimientoRepository());
     private Mantenimiento editado;      // null = alta
     private boolean guardado = false;
+    private boolean ocupado = false;   // evita doble clic: no hay UNIQUE que frene un mantenimiento duplicado
 
     private record Datos(List<Catalogo> equipos, List<Catalogo> empleados,
                          List<Catalogo> estados, Integer empleadoActual) {}
@@ -82,8 +85,8 @@ public class MantenimientoFormController {
                 seleccionar(cmbEmpleado, d.empleadoActual());
             }
         });
-        task.setOnFailed(ev -> mostrarError("No se pudieron cargar los datos: " + task.getException().getMessage()));
-        new Thread(task, "mantenimiento-form-catalogos").start();
+        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+        TareasBD.ejecutar(task);
     }
 
     private void llenarCampos(Mantenimiento m) {
@@ -97,6 +100,7 @@ public class MantenimientoFormController {
 
     @FXML
     private void guardar() {
+        if (ocupado) return;
         lblError.setText("");
 
         Mantenimiento m = new Mantenimiento(
@@ -107,6 +111,7 @@ public class MantenimientoFormController {
                 txtDescripcion.getText(),
                 idDe(cmbEmpleado), null);
         int estadoPostId = idDe(cmbEstadoPost);
+        ocupado = true;
 
         Task<Void> task = new Task<>() {
             @Override protected Void call() throws Exception {
@@ -119,11 +124,11 @@ public class MantenimientoFormController {
             ((Stage) lblError.getScene().getWindow()).close();
         });
         task.setOnFailed(ev -> {
-            Throwable t = task.getException();
-            if (t instanceof IllegalArgumentException) mostrarError(t.getMessage());
-            else { t.printStackTrace(); mostrarError("Error al guardar: " + t.getMessage()); }
+            ocupado = false;
+            // Regla de negocio: su texto. Inesperado: código de error y detalle en gusto.log
+            mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException()));
         });
-        new Thread(task, "mantenimiento-guardar").start();
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -133,7 +138,7 @@ public class MantenimientoFormController {
 
     // ---------- utilidades ----------
 
-    private static int idDe(ComboBox<Catalogo> cmb) {
+    private static int idDe( ComboBox<Catalogo> cmb) {
         return cmb.getValue() == null ? 0 : cmb.getValue().id();
     }
 

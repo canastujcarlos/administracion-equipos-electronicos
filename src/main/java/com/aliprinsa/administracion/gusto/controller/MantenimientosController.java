@@ -1,4 +1,4 @@
- package main.java.com.aliprinsa.administracion.gusto.controller;
+package main.java.com.aliprinsa.administracion.gusto.controller;
 
 import java.util.List;
 import javafx.application.Platform;
@@ -12,6 +12,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -19,9 +20,12 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import main.java.com.aliprinsa.administracion.gusto.util.Permisos;
 import main.java.com.aliprinsa.administracion.gusto.model.Mantenimiento;
 import main.java.com.aliprinsa.administracion.gusto.repository.MantenimientoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.MantenimientoService;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 
 public class MantenimientosController {
 
@@ -30,8 +34,9 @@ public class MantenimientosController {
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<String> cmbTipo;
     @FXML private Label lblResultados;
+    @FXML private Button btnNuevo;
     @FXML private Button btnEditar;
-
+    @FXML private Button btnEliminar;
     @FXML private TableView<Mantenimiento> tabla;
     @FXML private TableColumn<Mantenimiento, String> colFecha, colCodigo, colEquipo, colTipo,
                                                      colDescripcion, colRealizadoPor;
@@ -40,6 +45,13 @@ public class MantenimientosController {
 
     @FXML
     private void initialize() {
+        // Consultor: solo lectura. Se ocultan las acciones que modifican datos.
+        if (!Permisos.puedeModificar()) {
+            btnNuevo.setVisible(false); btnNuevo.setManaged(false);
+            btnEditar.setVisible(false); btnEditar.setManaged(false);
+            btnEliminar.setVisible(false); btnEliminar.setManaged(false);
+        }
+
         colFecha.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().fecha().toString()));
         colCodigo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().codigoEquipo()));
         colEquipo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipo()));
@@ -49,7 +61,8 @@ public class MantenimientosController {
         colRealizadoPor.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().realizadoPor()));
 
         btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
-        tabla.setOnMouseClicked(ev -> { if (ev.getClickCount() == 2) editar(); });
+        btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        tabla.setOnMouseClicked(ev -> { if (ev.getClickCount() == 2 && Permisos.puedeModificar()) editar(); });
 
         cmbTipo.setItems(FXCollections.observableArrayList(
                 "Todos", MantenimientoService.PREVENTIVO, MantenimientoService.CORRECTIVO));
@@ -76,7 +89,7 @@ public class MantenimientosController {
             lblResultados.setText(task.getValue().size() + " mantenimiento(s)");
         });
         task.setOnFailed(ev -> error("No se pudieron cargar los mantenimientos", task.getException()));
-        new Thread(task, "mantenimientos-carga").start();
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -95,6 +108,30 @@ public class MantenimientosController {
     private void editar() {
         Mantenimiento sel = tabla.getSelectionModel().getSelectedItem();
         if (sel != null) abrirFormulario(sel);
+    }
+
+    @FXML
+    private void eliminar() {
+        Mantenimiento sel = tabla.getSelectionModel().getSelectedItem();
+        if (sel == null) return;
+
+        Alert conf = new Alert(AlertType.CONFIRMATION,
+                "¿Eliminar el mantenimiento del " + sel.fecha() + " del equipo " + sel.codigoEquipo() + "?\n"
+              + "No se puede deshacer y no revierte el estado que haya tenido el equipo.",
+                ButtonType.YES, ButtonType.NO);
+        conf.setHeaderText("Eliminar mantenimiento");
+        conf.initOwner(tabla.getScene().getWindow());
+        if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+        Task<Void> task = new Task<>() {
+            @Override protected Void call() throws Exception {
+                service.eliminar(sel.id());
+                return null;
+            }
+        };
+        task.setOnSucceeded(ev -> cargar());
+        task.setOnFailed(ev -> { cargar(); error("No se pudo eliminar el mantenimiento", task.getException()); });
+        TareasBD.ejecutar(task);
     }
 
     private void abrirFormulario(Mantenimiento mantenimiento) {
@@ -118,10 +155,10 @@ public class MantenimientosController {
     }
 
     private void error(String mensaje, Throwable t) {
-        if (t != null) t.printStackTrace();
+        String detalle = (t == null) ? mensaje : ManejadorErrores.mensajeParaUsuario(t);
         Platform.runLater(() -> {
-            Alert a = new Alert(AlertType.ERROR, t == null ? mensaje : mensaje + ":\n" + t.getMessage());
-            a.setHeaderText(null);
+            Alert a = new Alert(AlertType.ERROR, detalle);
+            a.setHeaderText(mensaje);
             a.showAndWait();
         });
     }

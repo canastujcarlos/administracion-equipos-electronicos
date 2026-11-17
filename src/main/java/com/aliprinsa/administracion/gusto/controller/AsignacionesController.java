@@ -21,9 +21,12 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import main.java.com.aliprinsa.administracion.gusto.util.Permisos;
 import main.java.com.aliprinsa.administracion.gusto.model.Asignacion;
 import main.java.com.aliprinsa.administracion.gusto.repository.AsignacionRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.AsignacionService;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 
 public class AsignacionesController {
 
@@ -32,7 +35,10 @@ public class AsignacionesController {
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<String> cmbEstado;
     @FXML private Label lblResultados;
+    @FXML private Button btnNuevo;
     @FXML private Button btnFinalizar;
+    @FXML private Button btnEditar;
+    @FXML private Button btnEliminar;
 
     @FXML private TableView<Asignacion> tabla;
     @FXML private TableColumn<Asignacion, String> colCodigo, colEquipo, colEmpleado, colDepartamento,
@@ -42,6 +48,13 @@ public class AsignacionesController {
 
     @FXML
     private void initialize() {
+        // Consultor: solo lectura. Se ocultan las acciones que modifican datos.
+        if (!Permisos.puedeModificar()) {
+            btnNuevo.setVisible(false); btnNuevo.setManaged(false);
+            btnFinalizar.setVisible(false); btnFinalizar.setManaged(false);
+            btnEditar.setVisible(false); btnEditar.setManaged(false);
+            btnEliminar.setVisible(false); btnEliminar.setManaged(false);
+        }
         colCodigo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().codigoEquipo()));
         colEquipo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipo()));
         colEmpleado.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().empleado()));
@@ -57,6 +70,16 @@ public class AsignacionesController {
             Asignacion s = tabla.getSelectionModel().getSelectedItem();
             return s == null || !s.vigente();
         }, tabla.getSelectionModel().selectedItemProperty()));
+
+        // Editar y Eliminar necesitan una fila seleccionada (las reglas finas las valida el service)
+        btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+
+        // Doble clic = editar
+        tabla.setOnMouseClicked(ev -> {
+            if (ev.getClickCount() == 2 && Permisos.puedeModificar()
+                    && tabla.getSelectionModel().getSelectedItem() != null) editar();
+        });
 
         cmbEstado.setItems(FXCollections.observableArrayList("Todas", "Vigentes", "Finalizadas"));
         cmbEstado.getSelectionModel().selectFirst();
@@ -82,7 +105,7 @@ public class AsignacionesController {
             lblResultados.setText(task.getValue().size() + " asignación(es)");
         });
         task.setOnFailed(ev -> error("No se pudieron cargar las asignaciones", task.getException()));
-        new Thread(task, "asignaciones-carga").start();
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -94,15 +117,51 @@ public class AsignacionesController {
 
     @FXML
     private void nueva() {
+        abrirFormulario(null);
+    }
+
+    @FXML
+    private void editar() {
+        Asignacion sel = tabla.getSelectionModel().getSelectedItem();
+        if (sel != null) abrirFormulario(sel);
+    }
+
+    @FXML
+    private void eliminar() {
+        Asignacion sel = tabla.getSelectionModel().getSelectedItem();
+        if (sel == null) return;
+
+        Alert conf = new Alert(AlertType.CONFIRMATION,
+                "Se eliminará la asignación de " + sel.codigoEquipo() + " a " + sel.empleado()
+              + " (inicio " + sel.fechaInicio() + ").\n\n"
+              + "Úsalo solo si fue un error de captura: desaparece del historial y no se puede deshacer.\n"
+              + "Si el empleado simplemente devolvió el equipo, usa \"Finalizar asignación\".\n\n¿Eliminar?",
+                ButtonType.YES, ButtonType.NO);
+        conf.setHeaderText("Eliminar asignación");
+        if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+        Task<Void> task = new Task<>() {
+            @Override protected Void call() throws Exception {
+                service.eliminar(sel);
+                return null;
+            }
+        };
+        task.setOnSucceeded(ev -> cargar());
+        task.setOnFailed(ev -> { cargar(); error("No se pudo eliminar la asignación", task.getException()); });
+        TareasBD.ejecutar(task);
+    }
+
+    private void abrirFormulario(Asignacion asignacion) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(FORM_FXML));
             Parent root = loader.load();
             AsignacionFormController form = loader.getController();
+            if (asignacion != null) form.setAsignacion(asignacion);
 
             Stage dialogo = new Stage();
             dialogo.initModality(Modality.APPLICATION_MODAL);
             dialogo.initOwner(tabla.getScene().getWindow());
-            dialogo.setTitle("Nueva asignación");
+            dialogo.setTitle(asignacion == null ? "Nueva asignación" : "Editar asignación");
             dialogo.setScene(new Scene(root));
             dialogo.showAndWait();
 
@@ -132,14 +191,14 @@ public class AsignacionesController {
         };
         task.setOnSucceeded(ev -> cargar());
         task.setOnFailed(ev -> error("No se pudo finalizar la asignación", task.getException()));
-        new Thread(task, "asignaciones-finalizar").start();
+        TareasBD.ejecutar(task);
     }
 
-    private void error(String mensaje, Throwable t) {
-        if (t != null) t.printStackTrace();
+        private void error(String mensaje, Throwable t) {
+        String detalle = (t == null) ? mensaje : ManejadorErrores.mensajeParaUsuario(t);
         Platform.runLater(() -> {
-            Alert a = new Alert(AlertType.ERROR, t == null ? mensaje : mensaje + ":\n" + t.getMessage());
-            a.setHeaderText(null);
+            Alert a = new Alert(AlertType.ERROR, detalle);
+            a.setHeaderText(mensaje);
             a.showAndWait();
         });
     }

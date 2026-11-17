@@ -6,6 +6,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.SceneManager;
 import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
 
@@ -20,6 +21,10 @@ public class MainController {
     @FXML private Button btnAsignaciones;
     @FXML private Button btnMantenimientos;
     @FXML private Button btnUsuarios;
+    @FXML private Button btnTelefonos;
+    @FXML private Button btnDispositivos;
+
+
 
     // Debe ser public: la factory del SceneManager (otro paquete) lo invoca
     public MainController(SceneManager sceneManager) {
@@ -48,9 +53,9 @@ public class MainController {
 
     @FXML
     private void irEquipos() {
-    marcarActivo(btnEquipos);
-    cargar("equipos-view.fxml");   
-   }
+        marcarActivo(btnEquipos);
+        cargar("equipos-view.fxml");
+    }
 
     @FXML
     private void irAsignaciones() {
@@ -76,10 +81,21 @@ public class MainController {
         try {
             sceneManager.showLoginView();
         } catch (Exception e) {
-            e.printStackTrace();
+            mostrarError(e);
         }
     }
-
+    
+    @FXML
+    private void irTelefonos() {
+    marcarActivo(btnTelefonos);
+    cargar("telefono-view.fxml");
+    }
+    
+    @FXML
+    private void irDispositivos(){
+        marcarActivo(btnDispositivos);
+        cargar("dispositivo-view.fxml");
+    }
 
     /** Carga la vista en el área central sin cambiar la escena. */
     private void cargar(String fxml) {
@@ -87,17 +103,25 @@ public class MainController {
             Parent vista = sceneManager.cargarVista(fxml);
             contenido.getChildren().setAll(vista);
         } catch (Exception e) {
-            e.printStackTrace();
-            sceneManager.showAlertInfo("Error", "Navegación",
-                    "No se pudo abrir la pantalla: " + e.getMessage(),
-                    Alert.AlertType.ERROR);
+            mostrarError(e);
         }
+    }
+
+    /**
+     * Único punto donde este controller reporta errores.
+     * ManejadorErrores registra la excepción completa en gusto-logs (con la ruta del FXML
+     * y la causa real) y devuelve al usuario solo un mensaje claro con código de error.
+     * Se llama una sola vez por error: cada llamada genera un código nuevo.
+     */
+    private void mostrarError(Exception e) {
+        String mensaje = ManejadorErrores.mensajeParaUsuario(e);
+        sceneManager.showAlertInfo("Error", "Navegación", mensaje, Alert.AlertType.ERROR);
     }
 
     /** Resalta en blanco el botón de la pantalla actual. */
     private void marcarActivo(Button activo) {
-        Button[] botones = {btnDashboard, btnEquipos, btnAsignaciones,
-                            btnMantenimientos, btnUsuarios};
+        Button[] botones = {btnDashboard, btnEquipos, btnAsignaciones, btnTelefonos, btnDispositivos,
+                    btnMantenimientos, btnUsuarios};
         for (Button b : botones) {
             b.getStyleClass().remove("menu-btn-activo");
         }

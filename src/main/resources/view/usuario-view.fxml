@@ -52,5 +52,6 @@
         <Region HBox.hgrow="ALWAYS" />
         <Button fx:id="btnPassword" text="Restablecer contraseña" onAction="#restablecerPassword" styleClass="btn-secundario" />
         <Button fx:id="btnEditar" text="Editar" onAction="#editar" styleClass="btn-secundario" />
+        <Button fx:id="btnEliminar" text="Eliminar" onAction="#eliminar" styleClass="btn-peligro" />
     </HBox>
 </VBox>

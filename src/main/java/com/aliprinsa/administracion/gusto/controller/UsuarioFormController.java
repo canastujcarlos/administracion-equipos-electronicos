@@ -16,7 +16,9 @@ import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Usuario;
 import main.java.com.aliprinsa.administracion.gusto.repository.UsuarioRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.UsuarioService;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 
 public class UsuarioFormController {
 
@@ -30,6 +32,7 @@ public class UsuarioFormController {
     private final UsuarioService service = new UsuarioService(new UsuarioRepository());
     private Usuario editado;      // null = alta
     private boolean guardado = false;
+    private boolean ocupado = false;   // evita doble clic mientras se guarda
 
     public boolean seGuardo() { return guardado; }
 
@@ -62,8 +65,8 @@ public class UsuarioFormController {
             if (editado != null) llenarCampos(editado);
             else seleccionarPorNombre(cmbRol, "Consultor");    // rol por defecto, como en el registro
         });
-        task.setOnFailed(ev -> mostrarError("No se pudieron cargar los catálogos: " + task.getException().getMessage()));
-        new Thread(task, "usuario-form-catalogos").start();
+        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+        TareasBD.ejecutar(task);
     }
 
     private void llenarCampos(Usuario u) {
@@ -77,6 +80,7 @@ public class UsuarioFormController {
 
     @FXML
     private void guardar() {
+        if (ocupado) return;
         lblError.setText("");
 
         String password = txtPassword.getText();
@@ -94,6 +98,7 @@ public class UsuarioFormController {
                 idDe(cmbDepartamento), null,
                 editado == null || chkActivo.isSelected());
         String usernameActual = SesionActual.getUsername();
+        ocupado = true;
 
         Task<Void> task = new Task<>() {
             @Override protected Void call() throws Exception {
@@ -106,11 +111,11 @@ public class UsuarioFormController {
             ((Stage) lblError.getScene().getWindow()).close();
         });
         task.setOnFailed(ev -> {
-            Throwable t = task.getException();
-            if (t instanceof IllegalArgumentException) mostrarError(t.getMessage());   // regla de negocio
-            else { t.printStackTrace(); mostrarError("Error al guardar: " + t.getMessage()); }
+            ocupado = false;
+            // Regla de negocio: su texto. Inesperado: código de error y detalle en gusto.log
+            mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException()));
         });
-        new Thread(task, "usuario-guardar").start();
+        TareasBD.ejecutar(task);
     }
 
     @FXML

@@ -23,7 +23,7 @@
     <HBox alignment="CENTER_LEFT" spacing="12.0">
         <VBox spacing="2.0">
             <Label text="Dashboard" styleClass="page-title" />
-            <Label text="Resumen del inventario de equipos" styleClass="page-subtitle" />
+            <Label text="Resumen de computadoras, dispositivos y teléfonos" styleClass="page-subtitle" />
         </VBox>
         <Region HBox.hgrow="ALWAYS" />
         <Label fx:id="lblEstadoCarga" styleClass="page-subtitle" />
@@ -51,10 +51,26 @@
         </VBox>
     </HBox>
 
+    <!-- Desglose por sección -->
+    <HBox spacing="16.0">
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <Label fx:id="lblComputadoras" text="0" styleClass="stat-number" />
+            <Label text="Computadoras (Laptop y Desktop)" styleClass="stat-label" />
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <Label fx:id="lblDispositivos" text="0" styleClass="stat-number" />
+            <Label text="Dispositivos" styleClass="stat-label" />
+        </VBox>
+        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <Label fx:id="lblTelefonos" text="0" styleClass="stat-number" />
+            <Label text="Teléfonos" styleClass="stat-label" />
+        </VBox>
+    </HBox>
+
     <!-- Gráficas -->
     <HBox spacing="16.0" VBox.vgrow="ALWAYS">
         <VBox styleClass="chart-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label text="Equipos por estado" styleClass="chart-title" />
+            <Label text="Computadoras y dispositivos por estado" styleClass="chart-title" />
             <PieChart fx:id="chartEstados" legendSide="BOTTOM" labelsVisible="false"
                       animated="false" VBox.vgrow="ALWAYS" />
         </VBox>

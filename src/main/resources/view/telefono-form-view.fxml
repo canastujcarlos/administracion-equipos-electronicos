@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.net.URL?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox styleClass="equipos" spacing="14.0" prefWidth="460.0"
+      xmlns="http://javafx.com/javafx/21.0.1" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.TelefonoFormController">
+
+    <stylesheets>
+        <URL value="@../css/equipos-view.css" />
+    </stylesheets>
+
+    <Label fx:id="lblTitulo" text="Nuevo teléfono" styleClass="page-title" />
+
+    <VBox spacing="4.0">
+        <Label text="IMEI (15 dígitos) *" styleClass="campo-label" />
+        <TextField fx:id="txtImei" promptText="Ej. 490154203237518" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="Marca *" styleClass="campo-label" />
+        <ComboBox fx:id="cmbMarca" editable="true" maxWidth="Infinity"
+                  promptText="Elige una o escribe una nueva" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="Número (opcional)" styleClass="campo-label" />
+        <TextField fx:id="txtNumero" promptText="Solo dígitos, puede empezar con +" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="Capacidad (GB) *" styleClass="campo-label" />
+        <ComboBox fx:id="cmbCapacidad" maxWidth="Infinity" promptText="Selecciona la capacidad" />  
+    </VBox>
+
+    <Label fx:id="lblError" styleClass="error-label" wrapText="true" />
+
+    <HBox spacing="10.0" alignment="CENTER_RIGHT">
+        <Region HBox.hgrow="ALWAYS" />
+        <Button text="Cancelar" onAction="#cancelar" styleClass="btn-secundario" />
+        <Button text="Guardar" onAction="#guardar" styleClass="btn-primario" defaultButton="true" />
+    </HBox>
+</VBox>

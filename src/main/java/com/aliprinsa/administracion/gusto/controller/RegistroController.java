@@ -1,7 +1,7 @@
 package main.java.com.aliprinsa.administracion.gusto.controller;
 
 import java.util.List;
-import java.util.regex.Pattern;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -12,13 +12,12 @@ import javafx.scene.control.TextField;
 import javafx.util.StringConverter;
 import main.java.com.aliprinsa.administracion.gusto.model.Departamento;
 import main.java.com.aliprinsa.administracion.gusto.service.AuthService;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.SceneManager;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
+import main.java.com.aliprinsa.administracion.gusto.util.VisibilidadContrasena;
 
 public class RegistroController {
-
-    private static final Pattern EMAIL =
-            Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
-    private static final int MIN_PASSWORD = 8;
 
     private final AuthService authService;
     private final SceneManager sceneManager;
@@ -31,6 +30,11 @@ public class RegistroController {
     @FXML private PasswordField txtConfirmPassword;
     @FXML private Label lblError;
     @FXML private Button btnRegistrar;
+    
+    @FXML private TextField txtPasswordVisible;
+    @FXML private TextField txtConfirmPasswordVisible;
+    @FXML private Button btnVerPassword;
+    @FXML private Button btnVerConfirmPassword;
 
     // La factory del SceneManager usa este constructor
     public RegistroController(AuthService authService, SceneManager sceneManager) {
@@ -40,7 +44,8 @@ public class RegistroController {
 
     @FXML
     private void initialize() {
-        // Muestra el nombre del departamento en el combo
+       VisibilidadContrasena.configurar(txtPassword, txtPasswordVisible, btnVerPassword);
+       VisibilidadContrasena.configurar(txtConfirmPassword, txtConfirmPasswordVisible, btnVerConfirmPassword);
         cmbDepartamento.setConverter(new StringConverter<>() {
             @Override public String toString(Departamento d) {
                 return d == null ? "" : d.getNombre();
@@ -50,12 +55,14 @@ public class RegistroController {
             }
         });
 
-        try {
-            List<Departamento> departamentos = authService.listarDepartamentos();
-            cmbDepartamento.getItems().setAll(departamentos);
-        } catch (Exception e) {
-            mostrarError("No se pudieron cargar los departamentos.");
-        }
+        Task<List<Departamento>> task = new Task<>() {
+            @Override protected List<Departamento> call() throws Exception {
+                return authService.listarDepartamentos();
+            }
+        };
+        task.setOnSucceeded(ev -> cmbDepartamento.getItems().setAll(task.getValue()));
+        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -69,18 +76,10 @@ public class RegistroController {
         String password = txtPassword.getText();
         String confirm = txtConfirmPassword.getText();
 
-        // ---- Validaciones ----
+        // Solo lo propio de la pantalla; las reglas (correo, largo de clave...) las valida AuthService
         if (nombres.isEmpty() || apellidos.isEmpty() || correo.isEmpty()
                 || departamento == null || password.isEmpty() || confirm.isEmpty()) {
             mostrarError("Completa todos los campos.");
-            return;
-        }
-        if (!EMAIL.matcher(correo).matches()) {
-            mostrarError("El correo electrónico no es válido.");
-            return;
-        }
-        if (password.length() < MIN_PASSWORD) {
-            mostrarError("La contraseña debe tener al menos " + MIN_PASSWORD + " caracteres.");
             return;
         }
         if (!password.equals(confirm)) {
@@ -88,25 +87,25 @@ public class RegistroController {
             return;
         }
 
-        // ---- Guardar ----
         btnRegistrar.setDisable(true);
-        try {
-            authService.registrar(nombres, apellidos, correo, departamento.getId(), password);
-
+        Task<Void> task = new Task<>() {
+            @Override protected Void call() throws Exception {
+                authService.registrar(nombres, apellidos, correo, departamento.getId(), password);
+                return null;
+            }
+        };
+        task.setOnSucceeded(ev -> {
+            btnRegistrar.setDisable(false);
             sceneManager.showAlertInfo("Registro exitoso", "Cuenta creada",
                     "Tu cuenta fue creada. Ya puedes iniciar sesión.",
                     Alert.AlertType.INFORMATION);
             handleVolver();
-
-        } catch (IllegalArgumentException e) {
-            // Errores esperados (ej. correo duplicado)
-            mostrarError(e.getMessage());
-        } catch (Exception e) {
-            mostrarError("Error inesperado al registrar. Intenta de nuevo.");
-            e.printStackTrace();
-        } finally {
+        });
+        task.setOnFailed(ev -> {
+            mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException()));
             btnRegistrar.setDisable(false);
-        }
+        });
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -114,7 +113,7 @@ public class RegistroController {
         try {
             sceneManager.showLoginView();
         } catch (Exception e) {
-            mostrarError("No se pudo volver al inicio de sesión.");
+            mostrarError(ManejadorErrores.mensajeParaUsuario(e));
         }
     }
 

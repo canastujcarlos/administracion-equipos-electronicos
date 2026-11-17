@@ -31,6 +31,9 @@ import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Usuario;
 import main.java.com.aliprinsa.administracion.gusto.repository.UsuarioRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.UsuarioService;
+import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
+import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
+import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
 
 public class UsuariosController {
 
@@ -39,7 +42,7 @@ public class UsuariosController {
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<Catalogo> cmbRol;
     @FXML private Label lblResultados;
-    @FXML private Button btnEditar, btnPassword;
+    @FXML private Button btnEditar, btnPassword, btnEliminar;
 
     @FXML private TableView<Usuario> tabla;
     @FXML private TableColumn<Usuario, String> colNombre, colCorreo, colDepartamento, colRol, colEstado;
@@ -57,6 +60,7 @@ public class UsuariosController {
 
         btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         btnPassword.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+        btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         tabla.setOnMouseClicked(ev -> { if (ev.getClickCount() == 2) editar(); });
 
         txtBuscar.setOnAction(e -> cargar());
@@ -79,7 +83,7 @@ public class UsuariosController {
             cargar();
         });
         task.setOnFailed(ev -> error("No se pudieron cargar los filtros", task.getException()));
-        new Thread(task, "usuarios-filtros").start();
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -98,7 +102,7 @@ public class UsuariosController {
             lblResultados.setText(task.getValue().size() + " usuario(s)");
         });
         task.setOnFailed(ev -> error("No se pudieron cargar los usuarios", task.getException()));
-        new Thread(task, "usuarios-carga").start();
+        TareasBD.ejecutar(task);
     }
 
     @FXML
@@ -139,7 +143,39 @@ public class UsuariosController {
             a.showAndWait();
         });
         task.setOnFailed(ev -> error("No se pudo cambiar la contraseña", task.getException()));
-        new Thread(task, "usuarios-password").start();
+        TareasBD.ejecutar(task);
+    }
+
+    @FXML
+    private void eliminar() {
+        Usuario sel = tabla.getSelectionModel().getSelectedItem();
+        if (sel == null) return;
+
+        Alert conf = new Alert(AlertType.CONFIRMATION,
+                "¿Eliminar la cuenta de " + sel.username() + "?\nNo se puede deshacer. "
+              + "Si solo quieres quitarle el acceso, usa Editar y márcala como inactiva.",
+                ButtonType.YES, ButtonType.NO);
+        conf.setHeaderText("Eliminar usuario");
+        conf.initOwner(tabla.getScene().getWindow());
+        if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+        String actual = SesionActual.getUsername();
+        Task<Boolean> task = new Task<>() {
+            @Override protected Boolean call() throws Exception {
+                return service.eliminar(sel.id(), actual);
+            }
+        };
+        task.setOnSucceeded(ev -> {
+            cargar();
+            Alert a = new Alert(AlertType.INFORMATION, task.getValue()
+                    ? "La cuenta fue eliminada."
+                    : "La cuenta fue eliminada. Su registro de empleado se conserva porque tiene historial "
+                    + "(asignaciones, equipos o mantenimientos).");
+            a.setHeaderText(null);
+            a.showAndWait();
+        });
+        task.setOnFailed(ev -> { cargar(); error("No se pudo eliminar el usuario", task.getException()); });
+        TareasBD.ejecutar(task);
     }
 
     private Optional<String> pedirPassword(String usuario) {
@@ -195,10 +231,10 @@ public class UsuariosController {
     }
 
     private void error(String mensaje, Throwable t) {
-        if (t != null) t.printStackTrace();
+        String detalle = (t == null) ? mensaje : ManejadorErrores.mensajeParaUsuario(t);
         Platform.runLater(() -> {
-            Alert a = new Alert(AlertType.ERROR, t == null ? mensaje : mensaje + ":\n" + t.getMessage());
-            a.setHeaderText(null);
+            Alert a = new Alert(AlertType.ERROR, detalle);
+            a.setHeaderText(mensaje);
             a.showAndWait();
         });
     }

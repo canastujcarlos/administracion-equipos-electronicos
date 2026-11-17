@@ -27,9 +27,13 @@
 
             <Button fx:id="btnDashboard" text="Dashboard" onAction="#irDashboard"
                     styleClass="menu-btn" maxWidth="Infinity" />
-            <Button fx:id="btnEquipos" text="Equipos" onAction="#irEquipos"
+            <Button fx:id="btnEquipos" text="Computadoras" onAction="#irEquipos"
                     styleClass="menu-btn" maxWidth="Infinity" />
             <Button fx:id="btnAsignaciones" text="Asignaciones" onAction="#irAsignaciones"
+                    styleClass="menu-btn" maxWidth="Infinity" />
+            <Button fx:id="btnTelefonos" text="Teléfonos" onAction="#irTelefonos"
+                    styleClass="menu-btn" maxWidth="Infinity" />
+            <Button fx:id="btnDispositivos" text="Dispositivos" onAction="#irDispositivos"
                     styleClass="menu-btn" maxWidth="Infinity" />
             <Button fx:id="btnMantenimientos" text="Mantenimientos" onAction="#irMantenimientos"
                     styleClass="menu-btn" maxWidth="Infinity" />

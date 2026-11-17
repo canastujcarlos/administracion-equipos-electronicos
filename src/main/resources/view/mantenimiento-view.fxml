@@ -25,7 +25,7 @@
             <Label text="Historial de mantenimientos preventivos y correctivos" styleClass="page-subtitle" />
         </VBox>
         <Region HBox.hgrow="ALWAYS" />
-        <Button text="+ Nuevo mantenimiento" onAction="#nuevo" styleClass="btn-primario" />
+        <Button fx:id="btnNuevo" text="+ Nuevo mantenimiento" onAction="#nuevo" styleClass="btn-primario" />
     </HBox>
 
     <HBox spacing="10.0" alignment="CENTER_LEFT">
@@ -52,5 +52,6 @@
         <Label fx:id="lblResultados" styleClass="page-subtitle" />
         <Region HBox.hgrow="ALWAYS" />
         <Button fx:id="btnEditar" text="Editar" onAction="#editar" styleClass="btn-secundario" />
+        <Button fx:id="btnEliminar" text="Eliminar" onAction="#eliminar" styleClass="btn-peligro" />
     </HBox>
 </VBox>
