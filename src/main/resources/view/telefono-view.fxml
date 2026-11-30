@@ -22,14 +22,16 @@
     <HBox alignment="CENTER_LEFT" spacing="12.0">
         <VBox spacing="2.0">
             <Label text="Teléfonos" styleClass="page-title" />
-            <Label text="Inventario de teléfonos y su responsable" styleClass="page-subtitle" />
+            <Label text="Inventario de teléfonos, SIM, proyecto y responsable" styleClass="page-subtitle" />
         </VBox>
         <Region HBox.hgrow="ALWAYS" />
+        <Button fx:id="btnImportar" text="Importar desde Excel" onAction="#importar" styleClass="btn-secundario" />
+        <Button fx:id="btnRevertir" text="Revertir importación" onAction="#revertirImportacion" styleClass="btn-secundario" />
         <Button fx:id="btnNuevo" text="+ Nuevo teléfono" onAction="#nuevo" styleClass="btn-primario" />
     </HBox>
 
     <HBox spacing="10.0" alignment="CENTER_LEFT">
-        <TextField fx:id="txtBuscar" promptText="Buscar por IMEI, número, marca o empleado…"
+        <TextField fx:id="txtBuscar" promptText="Buscar por número, SIM, proyecto, responsable, IMEI o marca…"
                    HBox.hgrow="ALWAYS" maxWidth="Infinity" />
         <ComboBox fx:id="cmbEstado" prefWidth="150.0" />
         <Button text="Buscar" onAction="#cargar" styleClass="btn-secundario" />
@@ -38,13 +40,16 @@
 
     <TableView fx:id="tabla" VBox.vgrow="ALWAYS">
         <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY" /></columnResizePolicy>
-        <columns>
-            <TableColumn fx:id="colImei" text="IMEI" />
-            <TableColumn fx:id="colMarca" text="Marca" />
-            <TableColumn fx:id="colNumero" text="Número" />
-            <TableColumn fx:id="colCapacidad" text="Capacidad" />
-            <TableColumn fx:id="colAsignado" text="Asignado a" />
-            <TableColumn fx:id="colDesde" text="Desde" />
+            <columns>
+            <TableColumn fx:id="colNumero" prefWidth="110.0" text="Número" />
+            <TableColumn fx:id="colSim" prefWidth="160.0" text="SIM" />
+            <TableColumn fx:id="colProyecto" prefWidth="110.0" text="Proyecto" />
+            <TableColumn fx:id="colResponsable" prefWidth="160.0" text="Responsable" />
+            <TableColumn fx:id="colMarca" prefWidth="90.0" text="Marca" />
+            <TableColumn fx:id="colImei" prefWidth="130.0" text="IMEI" />
+            <TableColumn fx:id="colCapacidad" prefWidth="90.0" text="Capacidad" />
+            <TableColumn fx:id="colDesde" prefWidth="90.0" text="Desde" />
+            <TableColumn fx:id="colRenovacion" prefWidth="100.0" text="Renovación" />
         </columns>
     </TableView>
 
@@ -54,6 +59,7 @@
         <Button fx:id="btnEditar" text="Editar" onAction="#editar" styleClass="btn-secundario" />
         <Button fx:id="btnAsignar" text="Asignar" onAction="#asignar" styleClass="btn-secundario" />
         <Button fx:id="btnFinalizar" text="Finalizar asignación" onAction="#finalizar" styleClass="btn-secundario" />
+        <Button fx:id="btnRenovar" text="Renovar" onAction="#renovar" styleClass="btn-secundario" />
         <Button fx:id="btnEliminar" text="Eliminar" onAction="#eliminar" styleClass="btn-peligro" />
     </HBox>
 </VBox>

@@ -2,6 +2,7 @@ package main.java.com.aliprinsa.administracion.gusto.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import main.java.com.aliprinsa.administracion.gusto.model.Asignacion;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
@@ -44,7 +45,8 @@ public class AsignacionService {
         throw new ReglaNegocioException("Nombres y apellidos no pueden pasar de " + MAX_TEXTO + " caracteres.");
     if (departamentoId <= 0) throw new ReglaNegocioException("Selecciona el departamento.");
 
-    String mail = (correo == null || correo.isBlank()) ? null : correo.trim().toLowerCase();
+    String mail = (correo == null || correo.isBlank()) ? null : correo.trim().toLowerCase(Locale.ROOT);
+    
     if (mail != null) {
         if (mail.length() > MAX_TEXTO || !CORREO_VALIDO.matcher(mail).matches())
             throw new ReglaNegocioException("Ingresa un correo válido o déjalo vacío.");

@@ -90,14 +90,25 @@
 .badge-otro { -fx-background-color: #d9e4f2; -fx-text-fill: #3b5578; }
 
 /* ===== Scrollbars ===== */
-.table-view .scroll-bar:vertical,
+.table-view .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 12;
+}
+
 .table-view .scroll-bar:horizontal {
     -fx-background-color: transparent;
+    -fx-pref-height: 12;
+}
+
+.table-view .scroll-bar .track {
+    -fx-background-color: #dceaf8;
+    -fx-background-radius: 6;
 }
 
 .table-view .scroll-bar .thumb {
     -fx-background-color: #9fc2ea;
     -fx-background-radius: 6;
+    -fx-background-insets: 2;
 }
 
 .table-view .scroll-bar .thumb:hover { -fx-background-color: #7fa9db; }
@@ -139,6 +150,33 @@
 .combo-box-popup .list-cell:filled:selected {
     -fx-background-color: #ffd9b3;
     -fx-text-fill: #9a3412;
+}
+
+
+/* ===== Scrollbar del ComboBox (mismo azul que la tabla) ===== */
+.combo-box-popup .list-view .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 12;
+}
+
+.combo-box-popup .list-view .scroll-bar .track {
+    -fx-background-color: #dceaf8;
+    -fx-background-radius: 6;
+}
+
+.combo-box-popup .list-view .scroll-bar .thumb {
+    -fx-background-color: #9fc2ea;
+    -fx-background-radius: 6;
+    -fx-background-insets: 2;
+}
+
+.combo-box-popup .list-view .scroll-bar .thumb:hover { -fx-background-color: #7fa9db; }
+
+.combo-box-popup .list-view .scroll-bar .increment-button,
+.combo-box-popup .list-view .scroll-bar .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-pref-width: 0;
 }
 
 /* ===== Botones: base común ===== */
@@ -448,4 +486,81 @@
 
 .button.btn-recuperar:hover {
     -fx-background-color: #a7f3d0;
+}
+
+
+
+/* ===== CheckBox (Requiere atención) ===== */
+.check-atencion {
+    -fx-text-fill: #1e3a5f;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-label-padding: 0 0 0 8;
+}
+
+.check-atencion > .box,
+.check-atencion:focused > .box {
+    -fx-background-color: #f5f9ff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6;
+    -fx-border-color: #9fc2ea;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 6;
+    -fx-padding: 4 5 4 5;
+    -fx-effect: none;
+}
+
+.check-atencion:hover > .box {
+    -fx-background-color: #ffd9b3;
+    -fx-border-color: #f97316;
+}
+
+.check-atencion:pressed > .box {
+    -fx-background-color: #fdba74;
+    -fx-border-color: #ea580c;
+}
+
+.check-atencion:focused > .box {
+    -fx-border-color: #f97316;
+    -fx-effect: dropshadow(gaussian, rgba(249, 115, 22, 0.25), 8, 0, 0, 0);
+}
+
+.check-atencion:selected > .box,
+.check-atencion:selected:hover > .box {
+    -fx-background-color: linear-gradient(to bottom, #fb923c, #f97316);
+    -fx-border-color: #ea580c;
+}
+
+.check-atencion > .box > .mark {
+    -fx-background-color: transparent;
+}
+
+.check-atencion:selected > .box > .mark {
+    -fx-background-color: white;
+}
+
+.check-atencion:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+
+/* ===== Diálogos nativos (Dialog/Alert): encabezado y barra de botones ===== */
+.form-dialog > .header-panel {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 0 0 12 0;
+}
+
+.form-dialog > .header-panel .label {
+    -fx-text-fill: #1e3a5f;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.form-dialog > .button-bar > .container {
+    -fx-padding: 14 0 0 0;
+    -fx-spacing: 10;
 }

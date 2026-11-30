@@ -24,8 +24,7 @@ public class AuthRepository {
                          + "FROM usuarios u "
                          + "INNER JOIN empleados e ON u.empleado_id = e.id "
                          + "INNER JOIN roles r ON u.rol_id = r.id "
-                         + "WHERE u.username = ? AND u.activo = TRUE";
-
+                         + "WHERE u.username = ? COLLATE utf8mb4_bin AND u.activo = TRUE";
         return DataBaseConnection.ejecutar(cn -> {
             try (PreparedStatement ps = cn.prepareStatement(sql)) {
                 ps.setString(1, email);
@@ -88,8 +87,8 @@ public class AuthRepository {
                 }
             }
             try (PreparedStatement ps = cn.prepareStatement(
-                    "INSERT INTO usuarios (username, contrasena_hash, rol_id, empleado_id) "
-                  + "VALUES (?, ?, (SELECT id FROM roles WHERE nombre = 'Consultor'), ?)")) {
+                    "INSERT INTO usuarios (username, contrasena_hash, rol_id, empleado_id, activo) "
+                  + "VALUES (?, ?, (SELECT id FROM roles WHERE nombre = 'Consultor'), ?, FALSE)")) {
                 ps.setString(1, correo);
                 ps.setString(2, hash);
                 ps.setInt(3, empleadoId);

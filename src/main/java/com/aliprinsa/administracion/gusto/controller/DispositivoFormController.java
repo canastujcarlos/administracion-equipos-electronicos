@@ -36,7 +36,7 @@ public class DispositivoFormController {
     @FXML private ComboBox<String> cmbTipo, cmbMarca, cmbSede, cmbUbicacion;
     @FXML private ComboBox<Catalogo> cmbEstadoFisico, cmbEstadoFuncional;
     @FXML private CheckBox chkRequiereAtencion;
-    @FXML private DatePicker dpCompra, dpGarantia;
+    @FXML private DatePicker dpCompra;
     @FXML private TextArea txtObservaciones;
 
     private final DispositivoService service = new DispositivoService(new DispositivoRepository());
@@ -125,7 +125,6 @@ public class DispositivoFormController {
         txtIp.setText(d.ipAddress());
         chkRequiereAtencion.setSelected(d.requiereAtencion());
         dpCompra.setValue(d.fechaCompra());
-        dpGarantia.setValue(d.garantiaHasta());
         txtObservaciones.setText(d.observaciones());
 
         fijarTexto(cmbTipo, d.tipo());
@@ -156,7 +155,7 @@ public class DispositivoFormController {
         final String ubicacion = textoDe(cmbUbicacion), sede = textoDe(cmbSede);
         final int fisicoId = idDe(cmbEstadoFisico), funcionalId = idDe(cmbEstadoFuncional);
         final boolean atencion = chkRequiereAtencion.isSelected();
-        final LocalDate compra = dpCompra.getValue(), garantia = dpGarantia.getValue();
+        final LocalDate compra = dpCompra.getValue();
         ocupado = true;
 
         Task<Void> task = new Task<>() {
@@ -167,7 +166,7 @@ public class DispositivoFormController {
                 Catalogo marca = service.crearMarca(marcaTxt);
                 service.guardar(new Dispositivo(id, codigo, tipo.id(), null, marca.id(), null,
                         modelo, serie, ip, null, ubicacion, sede,
-                        fisicoId, null, funcionalId, null, atencion, compra, garantia, obs,
+                        fisicoId, null, funcionalId, null, atencion, compra, null, obs,
                         null, null, null));
                 return null;
             }

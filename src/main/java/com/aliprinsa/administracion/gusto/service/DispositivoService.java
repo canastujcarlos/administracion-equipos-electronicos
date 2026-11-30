@@ -22,7 +22,9 @@ public class DispositivoService {
     private static final int MAX_NOMBRE = 100;          // tipo, marca, sede, ubicación
     private static final int MAX_OBSERVACIONES = 1000;
     private static final int MAX_OBS_ASIGNACION = 255;
+        private static final int MAX_RESPONSABLE = 150;   // asignaciones_dispositivo.responsable_libre es varchar(150)
     private static final LocalDate FECHA_MINIMA = LocalDate.of(2000, 1, 1);
+    
 
     private static final Pattern IPV4 = Pattern.compile(
             "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$");
@@ -103,16 +105,25 @@ public class DispositivoService {
                     "Solo se puede eliminar un dispositivo que esté dado de baja y que no haya sido eliminado antes.");
     }
 
-    public void asignar(int dispositivoId, int empleadoId, LocalDate inicio, String observaciones) throws Exception {
+        /** empleadoId != null = empleado de la lista; si no, nombreLibre (persona de otra empresa). */
+    public void asignar(int dispositivoId, Integer empleadoId, String nombreLibre,
+                        LocalDate inicio, String observaciones) throws Exception {
         Permisos.exigirAdmin();
         if (dispositivoId <= 0) throw new ReglaNegocioException("Selecciona el dispositivo.");
-        if (empleadoId <= 0) throw new ReglaNegocioException("Selecciona el empleado.");
+        String libre = limpiar(nombreLibre);
+        if (empleadoId == null && libre == null)
+            throw new ReglaNegocioException("Escribe o elige quién será el responsable.");
+        if (libre != null) {
+            libre = libre.replaceAll("\\s+", " ");
+            if (libre.length() > MAX_RESPONSABLE)
+                throw new ReglaNegocioException("El responsable no puede pasar de " + MAX_RESPONSABLE + " caracteres.");
+        }
         if (inicio == null) throw new ReglaNegocioException("La fecha de inicio es obligatoria.");
         if (inicio.isBefore(FECHA_MINIMA)) throw new ReglaNegocioException("La fecha de inicio no es válida (revisa el año).");
         String obs = limpiar(observaciones);
         if (obs != null && obs.length() > MAX_OBS_ASIGNACION)
             throw new ReglaNegocioException("Las observaciones no pueden pasar de " + MAX_OBS_ASIGNACION + " caracteres.");
-        repository.asignar(dispositivoId, empleadoId, inicio, obs);
+        repository.asignar(dispositivoId, empleadoId, libre, inicio, obs);
     }
 
     public void finalizar(int asignacionId) throws Exception {
@@ -140,8 +151,6 @@ public class DispositivoService {
             throw new ReglaNegocioException("La dirección IP debe tener el formato 192.168.1.10.");
         if (d.fechaCompra() != null && d.fechaCompra().isBefore(FECHA_MINIMA))
             throw new ReglaNegocioException("La fecha de compra no es válida (revisa el año).");
-        if (d.fechaCompra() != null && d.garantiaHasta() != null && d.garantiaHasta().isBefore(d.fechaCompra()))
-            throw new ReglaNegocioException("La garantía no puede vencer antes de la fecha de compra.");
         if (d.observaciones() != null && d.observaciones().length() > MAX_OBSERVACIONES)
             throw new ReglaNegocioException("Las observaciones no pueden pasar de " + MAX_OBSERVACIONES + " caracteres.");
 

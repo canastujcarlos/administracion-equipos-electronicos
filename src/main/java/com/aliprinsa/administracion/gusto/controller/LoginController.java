@@ -60,7 +60,7 @@ public class LoginController {
                 LoginDTOResponse response = task.getValue();
                 // Orden: nombre, apellido, rol, correo (el correo va al final)
                 SesionActual.iniciar(response.getNombre(), response.getApellido(),
-                        response.getRol(), correo.trim().toLowerCase());
+                    response.getRol(), correo.trim());
                 txtFieldPassword.clear();
                 sceneManager.showMainView();
             } catch (Exception e) {

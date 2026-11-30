@@ -12,6 +12,8 @@ public class MantenimientoService {
 
     public static final String PREVENTIVO = "Preventivo";
     public static final String CORRECTIVO = "Correctivo";
+    private static final int MAX_DESCRIPCION = 1000;   // la columna es text; límite razonable
+    private static final int MAX_REALIZADO_POR = 150;  // VARCHAR(150)
 
     private final MantenimientoRepository repository;
 
@@ -24,9 +26,9 @@ public class MantenimientoService {
     }
 
     public List<Catalogo> equiposMantenibles() throws Exception { return repository.equiposMantenibles(); }
-    public List<Catalogo> empleadosActivos() throws Exception { return repository.empleadosActivos(); }
+    public List<String> sugerenciasRealizadoPor() throws Exception { return repository.sugerenciasRealizadoPor(); }
     public List<Catalogo> estadosFuncionales() throws Exception { return repository.estadosFuncionales(); }
-    public Integer empleadoIdDe(String username) throws Exception { return repository.empleadoIdDe(username); }
+    public String nombreEmpleadoDe(String username) throws Exception { return repository.nombreEmpleadoDe(username); }
 
     /**
      * Crea (id == null) o actualiza un mantenimiento. Lanza ReglaNegocioException con un
@@ -41,6 +43,12 @@ public class MantenimientoService {
         else repository.actualizar(m, estadoPostId);
     }
 
+    public void eliminar(int mantenimientoId) throws Exception {
+        Permisos.exigirAdmin();
+        if (!repository.eliminar(mantenimientoId))
+            throw new ReglaNegocioException("El mantenimiento ya no existe (otro usuario pudo eliminarlo).");
+    }
+
     // ---------- reglas ----------
 
     private void validar(Mantenimiento m) {
@@ -51,18 +59,20 @@ public class MantenimientoService {
         if (!PREVENTIVO.equals(m.tipo()) && !CORRECTIVO.equals(m.tipo()))
             throw new ReglaNegocioException("Selecciona el tipo de mantenimiento.");
         if (m.descripcion() == null) throw new ReglaNegocioException("La descripción es obligatoria.");
-        if (m.realizadoPorId() <= 0) throw new ReglaNegocioException("Selecciona quién realizó el mantenimiento.");
+        if (m.descripcion().length() > MAX_DESCRIPCION)
+            throw new ReglaNegocioException("La descripción no puede pasar de " + MAX_DESCRIPCION + " caracteres.");
+        if (m.realizadoPor() == null)
+            throw new ReglaNegocioException("Escribe quién realizó el mantenimiento.");
+        if (m.realizadoPor().length() > MAX_REALIZADO_POR)
+            throw new ReglaNegocioException("\"Realizado por\" no puede pasar de " + MAX_REALIZADO_POR + " caracteres.");
     }
 
     private Mantenimiento normalizar(Mantenimiento m) {
         String desc = (m.descripcion() == null || m.descripcion().isBlank()) ? null : m.descripcion().trim();
+        // Espacios repetidos o al borde se limpian para que no se dupliquen nombres en las sugerencias
+        String quien = (m.realizadoPor() == null || m.realizadoPor().isBlank())
+                ? null : m.realizadoPor().trim().replaceAll("\\s+", " ");
         return new Mantenimiento(m.id(), m.equipoId(), m.codigoEquipo(), m.equipo(),
-                m.fecha(), m.tipo(), desc, m.realizadoPorId(), m.realizadoPor());
+                m.fecha(), m.tipo(), desc, quien);
     }
-    
-     public void eliminar(int mantenimientoId) throws Exception {
-    Permisos.exigirAdmin();
-    if (!repository.eliminar(mantenimientoId))
-        throw new ReglaNegocioException("El mantenimiento ya no existe (otro usuario pudo eliminarlo).");
-   }
 }

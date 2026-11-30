@@ -57,7 +57,20 @@ public class MantenimientosController {
         colEquipo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipo()));
         colTipo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().tipo()));
         colDescripcion.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                c.getValue().descripcion().replaceAll("\\s+", " ")));   // una sola línea en la tabla
+        c.getValue().descripcion().replaceAll("\\s+", " ")));   // una sola línea en la tabla
+        colDescripcion.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(String texto, boolean empty) {
+                super.updateItem(texto, empty);
+                if (empty || texto == null) {
+                    setText(null);
+                    setTooltip(null);
+                    return;
+                }
+                setText(texto);
+                setTooltip(new javafx.scene.control.Tooltip(texto));
+            }
+        });
         colRealizadoPor.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().realizadoPor()));
 
         btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());

@@ -27,7 +27,7 @@ public class EquipoRepository {
         + "       eq.ubicacion_id, ub.nombre AS ubicacion, s.nombre AS sede, "
         + "       eq.estado_fisico_id, ef.nombre AS estado_fisico, "
         + "       eq.estado_funcional_id, efu.nombre AS estado_funcional, eq.requiere_atencion, "
-        + "       eq.fecha_levantamiento, eq.fecha_compra, eq.garantia_hasta, "
+        + "       eq.fecha_levantamiento, "
         + "       eq.accesorios, eq.observaciones, "
         + "       CONCAT(emp.nombres, ' ', emp.apellidos) AS responsable, d.nombre AS departamento, "
         + "       CONCAT(lv.nombres, ' ', lv.apellidos) AS levantado_por, "
@@ -49,18 +49,19 @@ public class EquipoRepository {
         + "LEFT JOIN sistemas_operativos so ON so.id = ec.so_id ";
 
     private static final String SQL_INSERT =
-          "INSERT INTO equipos (codigo_inventario, tipo_equipo_id, marca_id, modelo, numero_serie, "
-        + "hostname, mac_address, ip_address, ubicacion_id, estado_fisico_id, estado_funcional_id, "
-        + "requiere_atencion, fecha_levantamiento, fecha_compra, garantia_hasta, accesorios, "
-        + "observaciones, levantado_por_id) "
-        + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, CURDATE()),?,?,?,?,?)";
-
+      "INSERT INTO equipos (codigo_inventario, tipo_equipo_id, marca_id, modelo, numero_serie, "
+    + "hostname, mac_address, ip_address, ubicacion_id, estado_fisico_id, estado_funcional_id, "
+    + "requiere_atencion, fecha_levantamiento, accesorios, "
+    + "observaciones, levantado_por_id) "
+    + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, CURDATE()),?,?,?)";
+    
+    
     private static final String SQL_UPDATE =
-          "UPDATE equipos SET codigo_inventario=?, tipo_equipo_id=?, marca_id=?, modelo=?, "
-        + "numero_serie=?, hostname=?, mac_address=?, ip_address=?, ubicacion_id=?, "
-        + "estado_fisico_id=?, estado_funcional_id=?, requiere_atencion=?, "
-        + "fecha_levantamiento=COALESCE(?, fecha_levantamiento), fecha_compra=?, "
-        + "garantia_hasta=?, accesorios=?, observaciones=? WHERE id=?";
+      "UPDATE equipos SET codigo_inventario=?, tipo_equipo_id=?, marca_id=?, modelo=?, "
+    + "numero_serie=?, hostname=?, mac_address=?, ip_address=?, ubicacion_id=?, "
+    + "estado_fisico_id=?, estado_funcional_id=?, requiere_atencion=?, "
+    + "fecha_levantamiento=COALESCE(?, fecha_levantamiento), "
+    + "accesorios=?, observaciones=? WHERE id=?";
 
     // ---------- Consultas ----------
 
@@ -353,8 +354,6 @@ public class EquipoRepository {
         ps.setInt(i++, e.estadoFuncionalId());
         ps.setBoolean(i++, e.requiereAtencion());
         setDateNullable(ps, i++, e.fechaLevantamiento());
-        setDateNullable(ps, i++, e.fechaCompra());
-        setDateNullable(ps, i++, e.garantiaHasta());
         ps.setString(i++, e.accesorios());
         ps.setString(i++, e.observaciones());
         return i;
@@ -467,8 +466,8 @@ public class EquipoRepository {
                 rs.getInt("estado_funcional_id"), rs.getString("estado_funcional"),
                 rs.getBoolean("requiere_atencion"),
                 aLocalDate(rs.getDate("fecha_levantamiento")),
-                aLocalDate(rs.getDate("fecha_compra")),
-                aLocalDate(rs.getDate("garantia_hasta")),
+                null,
+                null,
                 rs.getString("accesorios"),
                 rs.getString("observaciones"),
                 rs.getString("responsable"),

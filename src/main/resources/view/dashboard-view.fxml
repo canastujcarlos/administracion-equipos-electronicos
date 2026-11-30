@@ -11,9 +11,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox styleClass="dashboard" spacing="20.0"
-      xmlns="http://javafx.com/javafx/21.0.1" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.DashboardController">
+<VBox spacing="20.0" styleClass="dashboard" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.DashboardController">
 
     <stylesheets>
         <URL value="@../css/dashboard-view.css" />
@@ -22,63 +20,57 @@
     <!-- Encabezado -->
     <HBox alignment="CENTER_LEFT" spacing="12.0">
         <VBox spacing="2.0">
-            <Label text="Dashboard" styleClass="page-title" />
-            <Label text="Resumen de computadoras, dispositivos y teléfonos" styleClass="page-subtitle" />
+            <Label styleClass="page-title" text="Dashboard" />
+            <Label styleClass="page-subtitle" text="Resumen de computadoras, dispositivos y teléfonos" />
         </VBox>
         <Region HBox.hgrow="ALWAYS" />
         <Label fx:id="lblEstadoCarga" styleClass="page-subtitle" />
-        <Button fx:id="btnActualizar" text="Actualizar" onAction="#cargarDatos"
-                styleClass="btn-actualizar" />
+        <Button fx:id="btnActualizar" onAction="#cargarDatos" styleClass="btn-actualizar" text="Actualizar" />
     </HBox>
 
     <!-- Tarjetas -->
     <HBox spacing="16.0">
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblTotal" text="0" styleClass="stat-number" />
-            <Label text="Total de equipos" styleClass="stat-label" />
+        <VBox maxWidth="Infinity" styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblTotal" styleClass="stat-number" text="0" />
+            <Label styleClass="stat-label" text="Total de equipos" />
         </VBox>
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblOperativos" text="0" styleClass="stat-number" />
-            <Label text="Operativos" styleClass="stat-label" />
+        <VBox maxWidth="Infinity" prefHeight="108.0" prefWidth="283.0" styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblOperativos" styleClass="stat-number" text="0" />
+            <Label styleClass="stat-label" text="Operativos (Computadoras y Dispositivos)" />
         </VBox>
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblGarantias" text="0" styleClass="stat-number" />
-            <Label text="Garantías por vencer (60 días)" styleClass="stat-label" />
-        </VBox>
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblSinAsignar" text="0" styleClass="stat-number" />
-            <Label text="Sin responsable asignado" styleClass="stat-label" />
+       
+        <VBox maxWidth="Infinity" styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblSinAsignar" styleClass="stat-number" text="0" />
+            <Label styleClass="stat-label" text="Sin asignar" />
         </VBox>
     </HBox>
 
     <!-- Desglose por sección -->
     <HBox spacing="16.0">
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblComputadoras" text="0" styleClass="stat-number" />
-            <Label text="Computadoras (Laptop y Desktop)" styleClass="stat-label" />
+        <VBox maxWidth="Infinity" styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblComputadoras" styleClass="stat-number" text="0" />
+            <Label styleClass="stat-label" text="Computadoras (Laptop y Desktop)" />
         </VBox>
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblDispositivos" text="0" styleClass="stat-number" />
-            <Label text="Dispositivos" styleClass="stat-label" />
+        <VBox maxWidth="Infinity" styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblDispositivos" styleClass="stat-number" text="0" />
+            <Label styleClass="stat-label" text="Dispositivos" />
         </VBox>
-        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label fx:id="lblTelefonos" text="0" styleClass="stat-number" />
-            <Label text="Teléfonos" styleClass="stat-label" />
+        <VBox maxWidth="Infinity" styleClass="stat-card" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblTelefonos" styleClass="stat-number" text="0" />
+            <Label styleClass="stat-label" text="Teléfonos" />
         </VBox>
     </HBox>
 
     <!-- Gráficas -->
     <HBox spacing="16.0" VBox.vgrow="ALWAYS">
-        <VBox styleClass="chart-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label text="Computadoras y dispositivos por estado" styleClass="chart-title" />
-            <PieChart fx:id="chartEstados" legendSide="BOTTOM" labelsVisible="false"
-                      animated="false" VBox.vgrow="ALWAYS" />
+        <VBox maxWidth="Infinity" styleClass="chart-card" HBox.hgrow="ALWAYS">
+            <Label styleClass="chart-title" text="Computadoras y dispositivos por estado" />
+            <PieChart fx:id="chartEstados" animated="false" labelsVisible="false" legendSide="BOTTOM" VBox.vgrow="ALWAYS" />
         </VBox>
 
-        <VBox styleClass="chart-card" HBox.hgrow="ALWAYS" maxWidth="Infinity">
-            <Label text="Equipos por tipo" styleClass="chart-title" />
-            <BarChart fx:id="chartTipos" legendVisible="false" animated="false"
-                      VBox.vgrow="ALWAYS">
+        <VBox maxWidth="Infinity" styleClass="chart-card" HBox.hgrow="ALWAYS">
+            <Label styleClass="chart-title" text="Equipos por tipo" />
+            <BarChart fx:id="chartTipos" animated="false" legendVisible="false" VBox.vgrow="ALWAYS">
                 <xAxis>
                     <CategoryAxis />
                 </xAxis>

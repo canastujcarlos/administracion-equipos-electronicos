@@ -1,5 +1,6 @@
 package main.java.com.aliprinsa.administracion.gusto.controller;
 
+import java.util.ArrayList;
 import java.util.List;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -14,14 +15,15 @@ import main.java.com.aliprinsa.administracion.gusto.model.Telefono;
 import main.java.com.aliprinsa.administracion.gusto.repository.TelefonoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.TelefonoService;
 import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
-import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 
 public class TelefonoFormController {
 
+    private static final String SIN_CAPACIDAD = "Sin especificar";
+
     @FXML private Label lblTitulo, lblError;
-    @FXML private TextField txtImei, txtNumero;
-    @FXML private ComboBox<String> cmbMarca, cmbCapacidad;
+    @FXML private TextField txtNumero, txtSim, txtImei, txtResponsable;
+    @FXML private ComboBox<String> cmbMarca, cmbProyecto, cmbCapacidad;
 
     private final TelefonoService service = new TelefonoService(new TelefonoRepository());
     private boolean guardado = false;
@@ -32,26 +34,46 @@ public class TelefonoFormController {
     public void setTelefono(Telefono t) {
         this.editado = t;
         lblTitulo.setText("Editar teléfono");
-        txtImei.setText(t.imei());
         txtNumero.setText(t.numero());
+        txtSim.setText(t.sim());
+        txtImei.setText(t.imei());
+        txtResponsable.setText(t.responsable());
         cmbMarca.setValue(t.marca());
-        String cap = String.valueOf(t.capacidadGb());
-        if (!cmbCapacidad.getItems().contains(cap)) cmbCapacidad.getItems().add(cap);
-        cmbCapacidad.setValue(cap);
-}
+        cmbProyecto.setValue(t.proyecto());
+        if (t.capacidadGb() == null) {
+            cmbCapacidad.setValue(SIN_CAPACIDAD);
+        } else {
+            String cap = String.valueOf(t.capacidadGb());
+            if (!cmbCapacidad.getItems().contains(cap)) cmbCapacidad.getItems().add(cap);
+            cmbCapacidad.setValue(cap);
+        }
+    }
 
     public boolean seGuardo() { return guardado; }
 
     @FXML
     private void initialize() {
-        cmbCapacidad.setItems(FXCollections.observableArrayList(TelefonoService.CAPACIDADES_GB.stream().map(String::valueOf).toList()));
-        Task<List<Catalogo>> task = new Task<>() {
+        List<String> caps = new ArrayList<>();
+        caps.add(SIN_CAPACIDAD);
+        TelefonoService.CAPACIDADES_GB.forEach(c -> caps.add(String.valueOf(c)));
+        cmbCapacidad.setItems(FXCollections.observableArrayList(caps));
+        cmbCapacidad.setValue(SIN_CAPACIDAD);
+
+        Task<List<Catalogo>> marcas = new Task<>() {
             @Override protected List<Catalogo> call() throws Exception { return service.marcas(); }
         };
-        task.setOnSucceeded(ev -> cmbMarca.setItems(FXCollections.observableArrayList(
-                task.getValue().stream().map(Catalogo::nombre).toList())));
-        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
-        TareasBD.ejecutar(task);
+        marcas.setOnSucceeded(ev -> cmbMarca.setItems(FXCollections.observableArrayList(
+                marcas.getValue().stream().map(Catalogo::nombre).toList())));
+        marcas.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(marcas.getException())));
+        TareasBD.ejecutar(marcas);
+
+        Task<List<Catalogo>> proyectos = new Task<>() {
+            @Override protected List<Catalogo> call() throws Exception { return service.proyectos(); }
+        };
+        proyectos.setOnSucceeded(ev -> cmbProyecto.setItems(FXCollections.observableArrayList(
+                proyectos.getValue().stream().map(Catalogo::nombre).toList())));
+        proyectos.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(proyectos.getException())));
+        TareasBD.ejecutar(proyectos);
     }
 
     @FXML
@@ -59,24 +81,23 @@ public class TelefonoFormController {
         if (ocupado) return;
         lblError.setText("");
 
-        String imei = txtImei.getText();
-        String numero = txtNumero.getText();
-        String marca = cmbMarca.getEditor().getText();       // lo escrito o lo elegido
-        String capSel = cmbCapacidad.getValue();
-        if (capSel == null) {
-            mostrarError("Selecciona la capacidad.");
-            return;
-        }
-        final int capacidad = Integer.parseInt(capSel);
-        
+        final String imei = txtImei.getText();
+        final String numero = txtNumero.getText();
+        final String sim = txtSim.getText();
+        final String responsable = txtResponsable.getText();
+        final String marca = cmbMarca.getEditor().getText();          // lo escrito o lo elegido
+        final String proyecto = cmbProyecto.getEditor().getText();
+        final String capSel = cmbCapacidad.getValue();
+        final Integer capacidad = (capSel == null || SIN_CAPACIDAD.equals(capSel)) ? null : Integer.valueOf(capSel);
+
         ocupado = true;
 
         Task<Void> task = new Task<>() {
             @Override protected Void call() throws Exception {
-                if (marca == null || marca.isBlank()) throw new ReglaNegocioException("Selecciona la marca.");
-                Catalogo m = service.crearMarca(marca);       // devuelve la existente o la crea
-                if (editado == null) service.crear(imei, m.id(), numero, capacidad);
-                else service.editar(editado, imei, m.id(), numero, capacidad);
+                Integer marcaId = vacio(marca) ? null : service.crearMarca(marca).id();       // devuelve la existente o la crea
+                Integer proyectoId = vacio(proyecto) ? null : service.crearProyecto(proyecto).id();
+                if (editado == null) service.crear(imei, marcaId, numero, capacidad, sim, proyectoId, responsable);
+                else service.editar(editado, imei, marcaId, numero, capacidad, sim, proyectoId, responsable);
                 return null;
             }
         };
@@ -96,7 +117,9 @@ public class TelefonoFormController {
         ((Stage) lblError.getScene().getWindow()).close();
     }
 
+    private static boolean vacio(String s) { return s == null || s.isBlank(); }
+
     private void mostrarError(String msg) {
         Platform.runLater(() -> lblError.setText(msg));
     }
-} 
+}

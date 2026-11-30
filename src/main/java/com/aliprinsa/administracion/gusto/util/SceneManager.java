@@ -13,8 +13,10 @@ import main.java.com.aliprinsa.administracion.gusto.controller.MainController;
 import main.java.com.aliprinsa.administracion.gusto.controller.RegistroController;
 import main.java.com.aliprinsa.administracion.gusto.repository.AuthRepository;
 import main.java.com.aliprinsa.administracion.gusto.repository.DashboardRepository;
+import main.java.com.aliprinsa.administracion.gusto.repository.TelefonoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.AuthService;
 import main.java.com.aliprinsa.administracion.gusto.service.DashboardService;
+import main.java.com.aliprinsa.administracion.gusto.service.TelefonoService;
 
 public class SceneManager {
 
@@ -26,21 +28,19 @@ public class SceneManager {
     }
 
 
-    public void showLoginView() throws Exception {
-        stage.setMaximized(false);
-        cambiarVista("login-view.fxml", "Gestión de Equipos - Iniciar sesión");
+    public void showLoginView()throws Exception{
+        cambiarVista("login-view.fxml","Gestión de Equipos - Iniciar sesión");
     }
 
-    public void showRegistroView() throws Exception {
-        stage.setMaximized(false);
-        cambiarVista("registro-view.fxml", "Gestión de Equipos - Registro");
+    public void showRegistroView()throws Exception{
+        cambiarVista("registro-view.fxml","Gestión de Equipos - Registro");
     }
-
+    
     public void showMainView() throws Exception {
         cambiarVista("main-view.fxml", "Gestión de Equipos");
         stage.setMaximized(true);
+        AlertaRenovaciones.mostrarSiCorresponde(stage, new TelefonoService(new TelefonoRepository()));
     }
-
 
     public Parent cargarVista(String fxml) throws Exception {
         return cargar(fxml);

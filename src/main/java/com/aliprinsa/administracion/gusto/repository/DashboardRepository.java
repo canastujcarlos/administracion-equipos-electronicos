@@ -22,8 +22,7 @@ public class DashboardRepository {
                                         String joinExtra, String whereExtra) {
         return "SELECT COUNT(*) AS total, "
              + "       COALESCE(SUM(efu.codigo = 'OPERATIVO'), 0) AS operativos, "
-             + "       COALESCE(SUM(efu.codigo <> 'BAJA' "
-             + "                    AND x.garantia_hasta BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 60 DAY)), 0) AS garantias, "
+             
              + "       COALESCE(SUM(efu.codigo <> 'BAJA' "
              + "                    AND NOT EXISTS (SELECT 1 FROM " + tablaAsignaciones + " a "
              + "                                    WHERE a." + columnaFk + " = x.id AND a.fecha_fin IS NULL)), 0) AS sin_asignar "
@@ -41,11 +40,18 @@ public class DashboardRepository {
     private static final String SQL_DISPOSITIVOS = sqlContadores(
             "dispositivos", "asignaciones_dispositivo", "dispositivo_id", "", "");
 
-    /** Los telefonos no tienen estado ni garantia: solo total y sin responsable. */
+        /**
+     * Los telefonos no tienen estado ni garantia: solo total y sin asignar.
+     * Sin asignar = sin asignacion vigente Y sin responsable real (vacio o "S/ASIGNAR...").
+     * Misma regla que el filtro de la lista de Telefonos.
+     */
     private static final String SQL_TELEFONOS =
           "SELECT COUNT(*) AS total, "
         + "       COALESCE(SUM(NOT EXISTS (SELECT 1 FROM asignaciones_telefono a "
-        + "                                WHERE a.telefono_id = x.id AND a.fecha_fin IS NULL)), 0) AS sin_asignar "
+        + "                                WHERE a.telefono_id = x.id AND a.fecha_fin IS NULL) "
+        + "                    AND NOT (x.responsable IS NOT NULL AND TRIM(x.responsable) <> '' "
+        + "                             AND REPLACE(x.responsable, ' ', '') NOT LIKE 'S/ASIGNAR%' "
+        + "                             AND REPLACE(x.responsable, ' ', '') NOT LIKE 'SINASIGNAR%')), 0) AS sin_asignar "
         + "FROM telefonos x WHERE x.eliminado = 0";
 
     private static final String SQL_ESTADO_COMPUTADORAS =
@@ -96,11 +102,10 @@ public class DashboardRepository {
             agrupar(cn, SQL_TIPO_DISPOSITIVOS, porTipo);
             if (totalTelefonos > 0) porTipo.merge("Teléfonos", totalTelefonos, Integer::sum);
 
-            return new DashboardDTOResponse(
+                    return new DashboardDTOResponse(
                     comp[0], disp[0], totalTelefonos,
                     comp[1] + disp[1],
-                    comp[2] + disp[2],
-                    comp[3] + disp[3] + telefonosSinAsignar,
+                    comp[2] + disp[2] + telefonosSinAsignar,
                     porEstado, porTipo);
         });
     }
@@ -109,12 +114,11 @@ public class DashboardRepository {
     private int[] contadores(Connection cn, String sql) throws SQLException {
         try (PreparedStatement ps = cn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) {
-                return new int[] { rs.getInt("total"), rs.getInt("operativos"),
-                                   rs.getInt("garantias"), rs.getInt("sin_asignar") };
+                        if (rs.next()) {
+                return new int[] { rs.getInt("total"), rs.getInt("operativos"), rs.getInt("sin_asignar") };
             }
         }
-        return new int[4];
+        return new int[3];
     }
 
     /** Suma al mapa (si el nombre ya existe, acumula: mismo estado o tipo en dos secciones). */

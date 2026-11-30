@@ -12,7 +12,7 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<HBox prefHeight="520.0" prefWidth="900.0" styleClass="root-pane" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.LoginController">
+<HBox prefHeight="520.0" prefWidth="900.0" styleClass="root-pane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.LoginController">
 
     <stylesheets>
         <URL value="@../css/login-view.css" />

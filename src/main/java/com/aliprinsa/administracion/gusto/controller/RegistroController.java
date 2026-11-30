@@ -1,6 +1,7 @@
 package main.java.com.aliprinsa.administracion.gusto.controller;
 
 import java.util.List;
+import java.util.Locale;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -71,7 +72,7 @@ public class RegistroController {
 
         String nombres = txtNombres.getText().trim();
         String apellidos = txtApellidos.getText().trim();
-        String correo = txtCorreo.getText().trim().toLowerCase();
+        String correo = txtCorreo.getText().trim();
         Departamento departamento = cmbDepartamento.getValue();
         String password = txtPassword.getText();
         String confirm = txtConfirmPassword.getText();
@@ -96,8 +97,9 @@ public class RegistroController {
         };
         task.setOnSucceeded(ev -> {
             btnRegistrar.setDisable(false);
-            sceneManager.showAlertInfo("Registro exitoso", "Cuenta creada",
-                    "Tu cuenta fue creada. Ya puedes iniciar sesión.",
+             sceneManager.showAlertInfo("Registro exitoso", "Cuenta pendiente de aprobación",
+                    "Tu cuenta fue creada y queda pendiente de aprobación. "
+                  + "Un administrador debe activarla antes de que puedas iniciar sesión.",
                     Alert.AlertType.INFORMATION);
             handleVolver();
         });

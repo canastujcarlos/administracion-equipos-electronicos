@@ -2,6 +2,7 @@ package main.java.com.aliprinsa.administracion.gusto.service;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import main.java.com.aliprinsa.administracion.gusto.dto.request.LoginDTORequest;
 import main.java.com.aliprinsa.administracion.gusto.dto.response.LoginDTOResponse;
@@ -21,7 +22,7 @@ public class AuthService {
 
     private static final int PASSWORD_MIN = 8;       // ajusta si tu política es otra
     private static final int PASSWORD_MAX_BYTES = 72; // límite real de BCrypt
-    private static final int CORREO_MAX = 100;        // ajusta al tamaño de tu columna
+    private static final int CORREO_MAX = 50;        // ajusta al tamaño de tu columna
     private static final int NOMBRE_MAX = 100;      // ajusta al tamaño de tus columnas
     private static final int MAX_INTENTOS = 5;
     private static final int MINUTOS_BLOQUEO = 5;
@@ -50,8 +51,8 @@ public class AuthService {
             || req.getEmail().isBlank() || req.getPassword().isEmpty()) {
         throw new ReglaNegocioException("Ingresa tu correo y contraseña.");
     }
-    String correo = req.getEmail().trim().toLowerCase();
-
+    String correo = req.getEmail().trim();
+    
     // Cuenta bloqueada: se rechaza antes de revisar la contraseña (aunque sea la correcta)
     exigirNoBloqueado(correo);
 
@@ -112,8 +113,13 @@ public class AuthService {
         if (correo == null || correo.isBlank()) {
             throw new ReglaNegocioException("Ingresa tu correo.");
         }
-        correo = correo.trim().toLowerCase();
-        if (correo.length() > CORREO_MAX || !CORREO_VALIDO.matcher(correo).matches()) {
+        
+        correo = correo.trim();
+        
+        if (correo.length() > CORREO_MAX) {
+            throw new ReglaNegocioException("El correo no puede pasar de " + CORREO_MAX + " caracteres.");
+        }
+        if (!CORREO_VALIDO.matcher(correo).matches()) {
             throw new ReglaNegocioException("Ingresa un correo válido.");
         }
 

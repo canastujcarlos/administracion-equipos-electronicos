@@ -21,6 +21,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.DatosComputo;
 import main.java.com.aliprinsa.administracion.gusto.model.Equipo;
@@ -46,11 +47,12 @@ public class EquipoFormController {
     @FXML private CheckBox chkRequiereAtencion;
 
     // Fechas
-    @FXML private DatePicker dpLevantamiento, dpCompra, dpGarantia;
+    @FXML private DatePicker dpLevantamiento;
 
     // Datos de computo (solo PC: ver TiposEquipo)
     @FXML private VBox boxComputo;
-    @FXML private TextField txtProcesador, txtRam, txtCapacidadDisco, txtVersionSo, txtAntivirus;
+    @FXML private TextField txtProcesador, txtVersionSo, txtAntivirus;
+    @FXML private ComboBox<Integer> cmbRam, cmbCapacidadDisco;
     @FXML private ComboBox<String> cmbTipoDisco, cmbDominio;
     @FXML private ComboBox<Catalogo> cmbSo;
 
@@ -68,6 +70,8 @@ public class EquipoFormController {
     @FXML
     private void initialize() {
         cmbTipoDisco.setItems(FXCollections.observableArrayList(EquipoService.TIPOS_DISCO));
+        configurarCapacidad(cmbRam, EquipoService.OPCIONES_RAM_GB, false);
+        configurarCapacidad(cmbCapacidadDisco, EquipoService.OPCIONES_DISCO_GB, true);
 
         cmbDominio.setEditable(true);
         cmbDominio.setItems(FXCollections.observableArrayList(EquipoService.DOMINIOS));
@@ -187,8 +191,6 @@ public class EquipoFormController {
         txtIp.setText(e.ipAddress());
         chkRequiereAtencion.setSelected(e.requiereAtencion());
         dpLevantamiento.setValue(e.fechaLevantamiento());
-        dpCompra.setValue(e.fechaCompra());
-        dpGarantia.setValue(e.garantiaHasta());
         txtAccesorios.setText(e.accesorios());
         txtObservaciones.setText(e.observaciones());
 
@@ -204,9 +206,9 @@ public class EquipoFormController {
         DatosComputo c = e.computo();
         if (c != null) {
             txtProcesador.setText(c.procesador());
-            txtRam.setText(c.ramGb() == null ? "" : String.valueOf(c.ramGb()));
+            fijarCapacidad(cmbRam, c.ramGb());
             cmbTipoDisco.setValue(c.tipoDisco());
-            txtCapacidadDisco.setText(c.capacidadDiscoGb() == null ? "" : String.valueOf(c.capacidadDiscoGb()));
+            fijarCapacidad(cmbCapacidadDisco, c.capacidadDiscoGb());
             if (c.soId() != null) seleccionar(cmbSo, c.soId()); else cmbSo.getSelectionModel().selectFirst();
             txtVersionSo.setText(c.versionSo());
             fijarTexto(cmbDominio, c.dominioGrupo());
@@ -247,8 +249,8 @@ public class EquipoFormController {
                 idDe(cmbEstadoFuncional), null,
                 chkRequiereAtencion.isSelected(),
                 dpLevantamiento.getValue(),
-                dpCompra.getValue(),
-                dpGarantia.getValue(),
+                null,   // fecha de compra: ya no se captura
+                null,   // garantía hasta: ya no se captura
                 txtAccesorios.getText(),
                 txtObservaciones.getText(),
                 null, null, null,                       // responsable, departamento, levantadoPor: solo lectura
@@ -290,9 +292,9 @@ public class EquipoFormController {
         Catalogo so = cmbSo.getValue();
         return new DatosComputo(
                 txtProcesador.getText(),
-                entero(txtRam, "La RAM"),
+                capacidadDe(cmbRam),
                 cmbTipoDisco.getValue(),
-                entero(txtCapacidadDisco, "La capacidad del disco"),
+                capacidadDe(cmbCapacidadDisco),
                 (so == null || so.id() == 0) ? null : so.id(), null,
                 txtVersionSo.getText(),
                 textoDe(cmbDominio),
@@ -306,14 +308,41 @@ public class EquipoFormController {
 
     // ---------- Utilidades ----------
 
-    private static Integer entero(TextField campo, String nombre) {
-        String t = campo.getText();
-        if (t == null || t.isBlank()) return null;
-        try {
-            return Integer.valueOf(t.trim());
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(nombre + " debe ser un número entero.");
+       /** Combo de capacidades fijas (RAM / disco). El valor 0 significa "Sin definir". */
+    private static void configurarCapacidad(ComboBox<Integer> combo, List<Integer> opciones, boolean esDisco) {
+        List<Integer> items = new ArrayList<>();
+        items.add(0);
+        items.addAll(opciones);
+        combo.setItems(FXCollections.observableArrayList(items));
+        combo.setConverter(new StringConverter<>() {
+            @Override public String toString(Integer v) {
+                if (v == null || v == 0) return "— Sin definir —";
+                if (esDisco && v >= 1000 && v % 1000 == 0) return (v / 1000) + " TB";
+                return v + " GB";
+            }
+            @Override public Integer fromString(String s) { return null; }
+        });
+        combo.getSelectionModel().selectFirst();
+    }
+
+    /** Selecciona el valor; si es un valor antiguo que no está en la lista, lo agrega para no perderlo. */
+    private static void fijarCapacidad(ComboBox<Integer> combo, Integer valor) {
+        if (valor == null || valor <= 0) {
+            combo.getSelectionModel().selectFirst();
+            return;
         }
+        if (!combo.getItems().contains(valor)) {
+            ObservableList<Integer> items = combo.getItems();
+            int pos = 1;
+            while (pos < items.size() && items.get(pos) < valor) pos++;
+            items.add(pos, valor);
+        }
+        combo.setValue(valor);
+    }
+
+    private static Integer capacidadDe(ComboBox<Integer> combo) {
+        Integer v = combo.getValue();
+        return (v == null || v == 0) ? null : v;
     }
 
     private static ObservableList<Catalogo> conOpcion(String textoOpcion, List<Catalogo> items) {
