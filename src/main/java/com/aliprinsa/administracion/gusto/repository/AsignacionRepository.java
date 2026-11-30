@@ -136,14 +136,20 @@ public class AsignacionRepository {
         DataBaseConnection.transaccionSinResultado(cn -> {
             if (inicio.isAfter(hoyDelServidor(cn)))
                 throw new ReglaNegocioException("La fecha de inicio no puede ser futura.");
-            // Bloquea la fila del equipo (solo equipos, no el catálogo de estados) y lee su estado actual
+                        // Bloquea la fila del equipo (solo equipos, no el catálogo de estados) y lee su estado actual
             try (PreparedStatement ps = cn.prepareStatement(
-                    "SELECT efu.codigo, efu.nombre FROM equipos eq "
+                    "SELECT efu.codigo, efu.nombre, eq.eliminado, te.nombre FROM equipos eq "
                   + "JOIN estados_funcionales efu ON efu.id = eq.estado_funcional_id "
+                  + "JOIN tipos_equipo te ON te.id = eq.tipo_equipo_id "
                   + "WHERE eq.id = ? FOR UPDATE OF eq")) {
                 ps.setInt(1, equipoId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) throw new ReglaNegocioException("El equipo seleccionado no existe.");
+                    if (rs.getBoolean(3))
+                        throw new ReglaNegocioException("El equipo seleccionado fue eliminado.");
+                    if (!TiposEquipo.requiereComputo(rs.getString(4)))
+                        throw new ReglaNegocioException(
+                                "Esta pantalla solo asigna computadoras (Laptop o Desktop).");
                     String estado = rs.getString(2);
                     if (!"OPERATIVO".equals(rs.getString(1)))
                         throw new ReglaNegocioException(
@@ -191,8 +197,7 @@ public class AsignacionRepository {
 
     // ---------- editar y eliminar ----------
 
-    /** Una asignacion finalizada que duro esto o menos se considera un registro por error y puede eliminarse. */
-    private static final int DIAS_MAX_ELIMINAR_FINALIZADA = 7;
+    
 
     private record FilaAsignacion(int empleadoId, LocalDate inicio, LocalDate fin, boolean cerradaPorBaja) { }
 
@@ -268,36 +273,22 @@ public class AsignacionRepository {
         });
     }
 
-    /**
-     * Elimina una asignacion registrada por error. Solo se permite si:
-     *  - el equipo no fue eliminado y la asignacion no se cerro por la baja del equipo;
-     *  - es la mas reciente de ese equipo (las anteriores son historial);
-     *  - esta vigente, o ya finalizada pero duro pocos dias (se entrego y se deshizo).
-     */
+
+    /*
+    Elimina una asignacion registrada por error. solo permite si:
+    el equipo no fue eliminado y la asignacion no se cerro por la baja del equipo;
+    ya esta finalizada (Sí sigue vigente, primero se finaliza con "Finalizar asignación)
+    */
+   
     public void eliminar(Asignacion original) throws SQLException {
         DataBaseConnection.transaccionSinResultado(cn -> {
             FilaAsignacion f = bloquear(cn, original);
             if (f.cerradaPorBaja())
                 throw new ReglaNegocioException("Esta asignación se cerró por la baja del equipo y no se puede eliminar.");
+            if (f.fin() == null)
+                throw new ReglaNegocioException(
+                        "La asignación sigue vigente. Primero usa \"Finalizar asignación\" y después podrás eliminarla.");
 
-            try (PreparedStatement ps = cn.prepareStatement(
-                    "SELECT 1 FROM asignaciones WHERE equipo_id = ? AND id <> ? "
-                  + "AND (fecha_inicio > ? OR (fecha_inicio = ? AND id > ?)) LIMIT 1")) {
-                ps.setInt(1, original.equipoId());
-                ps.setInt(2, original.id());
-                ps.setDate(3, Date.valueOf(f.inicio()));
-                ps.setDate(4, Date.valueOf(f.inicio()));
-                ps.setInt(5, original.id());
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next())
-                        throw new ReglaNegocioException("Solo se puede eliminar la asignación más reciente del equipo. "
-                                + "Las anteriores forman parte del historial.");
-                }
-            }
-            if (f.fin() != null
-                    && java.time.temporal.ChronoUnit.DAYS.between(f.inicio(), f.fin()) > DIAS_MAX_ELIMINAR_FINALIZADA)
-                throw new ReglaNegocioException("Esta asignación duró más de " + DIAS_MAX_ELIMINAR_FINALIZADA
-                        + " días: es historial real, no un error, y no se puede eliminar.");
 
             try (PreparedStatement ps = cn.prepareStatement("DELETE FROM asignaciones WHERE id = ?")) {
                 ps.setInt(1, original.id());

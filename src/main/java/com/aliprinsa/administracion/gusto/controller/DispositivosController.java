@@ -54,7 +54,7 @@ public class DispositivosController {
 
     @FXML private TableView<Dispositivo> tabla;
     @FXML private TableColumn<Dispositivo, String> colCodigo, colTipo, colMarca, colModelo, colSerie,
-                                                   colUbicacion, colEstado, colResponsable, colGarantia;
+                                                   colUbicacion, colEstado, colResponsable;
 
     private final DispositivoService service = new DispositivoService(new DispositivoRepository());
 
@@ -75,10 +75,11 @@ public class DispositivosController {
         colMarca.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().marca()));
         colModelo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().modelo()));
         colSerie.setCellValueFactory(c -> new ReadOnlyStringWrapper(nvl(c.getValue().numeroSerie(), "—")));
-        colUbicacion.setCellValueFactory(c -> new ReadOnlyStringWrapper(nvl(c.getValue().ubicacion(), "—")));
+        
+        colUbicacion.setCellValueFactory(c -> new ReadOnlyStringWrapper(textoUbicacion(c.getValue())));
+     
         colEstado.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().estadoFuncional()));
         colResponsable.setCellValueFactory(c -> new ReadOnlyStringWrapper(nvl(c.getValue().responsable(), "Sin responsable")));
-        colGarantia.setCellValueFactory(c -> new ReadOnlyStringWrapper(textoGarantia(c.getValue().garantiaHasta())));
 
         // Estado como insignia pastel (mismas clases CSS que Equipos)
         colEstado.setCellFactory(col -> new TableCell<>() {
@@ -227,6 +228,7 @@ public class DispositivosController {
               + "se cerrará su asignación. El historial se conserva.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Dar de baja dispositivo");
+        estilizar(conf);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -257,6 +259,7 @@ public class DispositivosController {
             dlg.setHeaderText("Recuperar dispositivo " + sel.codigoInventario()
                     + "\nSi tenía responsable, su asignación se restablecerá.");
             dlg.setContentText("Estado al que vuelve:");
+            estilizar(dlg);
             Optional<Catalogo> elegido = dlg.showAndWait();
             if (elegido.isEmpty()) return;
 
@@ -284,6 +287,7 @@ public class DispositivosController {
         dlg.setHeaderText("Eliminar dispositivo " + sel.codigoInventario()
                 + "\nDejará de aparecer en el inventario. Su historial se conserva.");
         dlg.setContentText("Motivo:");
+        estilizar(dlg);
         Optional<String> motivo = dlg.showAndWait();
         if (motivo.isEmpty()) return;
 
@@ -291,6 +295,7 @@ public class DispositivosController {
                 "¿Eliminar el dispositivo " + sel.codigoInventario() + " por motivo \"" + motivo.get() + "\"?\n\n"
               + "Esta acción no se puede deshacer desde la aplicación.", ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Eliminar dispositivo");
+        estilizar(conf);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -319,26 +324,35 @@ public class DispositivosController {
         TareasBD.ejecutar(carga);
     }
 
-    /** Diálogo simple: si el service rechaza la asignación, el error se ve dentro y el diálogo sigue abierto. */
+    /** Diálogo. El combo trae los empleados para elegir rápido, pero también acepta texto libre
+     *  (gente de otras empresas) sin crear nada en el catálogo de empleados. */
     private void pedirAsignacion(Dispositivo sel, List<Catalogo> empleados) {
-        if (empleados.isEmpty()) {
-            error("No hay empleados activos. Créalos primero desde Asignaciones.", null);
-            return;
-        }
         Dialog<ButtonType> dlg = new Dialog<>();
         dlg.setTitle("Asignar dispositivo");
         dlg.setHeaderText("Asignar " + sel.tipo() + " " + sel.codigoInventario());
         dlg.initOwner(tabla.getScene().getWindow());
         dlg.getDialogPane().getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        dlg.getDialogPane().getStyleClass().add("form-dialog");
 
-        ComboBox<Catalogo> cmbEmp = new ComboBox<>(FXCollections.observableArrayList(empleados));
-        cmbEmp.setPromptText("Selecciona un empleado");
-        cmbEmp.setMaxWidth(Double.MAX_VALUE);
+        ComboBox<String> cmbResp = new ComboBox<>(FXCollections.observableArrayList(
+                empleados.stream().map(Catalogo::nombre).toList()));
+        cmbResp.setEditable(true);
+        cmbResp.setPromptText("Escribe el nombre o elige uno de la empresa");
+        cmbResp.setMaxWidth(Double.MAX_VALUE);
         DatePicker dpInicio = new DatePicker(LocalDate.now());
         dpInicio.setMaxWidth(Double.MAX_VALUE);
         TextArea txtObs = new TextArea();
         txtObs.setPrefRowCount(3);
         txtObs.setWrapText(true);
+        Label lblEmp = new Label("Responsable *");
+        lblEmp.getStyleClass().add("campo-label");
+        Label lblFecha = new Label("Fecha de inicio *");
+        lblFecha.getStyleClass().add("campo-label");
+        Label lblObs = new Label("Observaciones");
+        lblObs.getStyleClass().add("campo-label");
+        Label lblAyuda = new Label("Si la persona es de otra empresa, escribe su nombre tal cual.");
+        lblAyuda.setStyle("-fx-text-fill: #5b7a9d; -fx-font-size: 11px;");
+        lblAyuda.setWrapText(true);
         Label lblErr = new Label();
         lblErr.getStyleClass().add("error-label");
         lblErr.setWrapText(true);
@@ -346,29 +360,40 @@ public class DispositivosController {
 
         GridPane g = new GridPane();
         g.setHgap(10);
-        g.setVgap(10);
-        g.addRow(0, new Label("Empleado *"), cmbEmp);
-        g.addRow(1, new Label("Fecha de inicio *"), dpInicio);
-        g.addRow(2, new Label("Observaciones"), txtObs);
-        g.add(lblErr, 0, 3, 2, 1);
+        g.setVgap(8);
+        g.getStyleClass().add("form-scroll");
+        g.addRow(0, lblEmp, cmbResp);
+        g.add(lblAyuda, 1, 1);
+        g.addRow(2, lblFecha, dpInicio);
+        g.addRow(3, lblObs, txtObs);
+        g.add(lblErr, 0, 4, 2, 1);
         dlg.getDialogPane().setContent(g);
         dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
         final boolean[] ocupado = {false};
         final boolean[] guardado = {false};
         Button ok = (Button) dlg.getDialogPane().lookupButton(ButtonType.OK);
+        ok.getStyleClass().add("btn-primario");           // naranja
+        ok.setText("Asignar");
+        Button cancelar = (Button) dlg.getDialogPane().lookupButton(ButtonType.CANCEL);
+        cancelar.getStyleClass().add("btn-secundario");   // azul pastel
         ok.addEventFilter(ActionEvent.ACTION, ev -> {
-            ev.consume();                                   // no cierra hasta que el service acepte
+            ev.consume();                                 // no cierra hasta que el service acepte
             if (ocupado[0]) return;
             lblErr.setText("");
-            int empleadoId = cmbEmp.getValue() == null ? 0 : cmbEmp.getValue().id();
+            String texto = cmbResp.getEditor().getText();
+            String textoLimpio = texto == null ? "" : texto.trim();
+            Integer empleadoId = empleados.stream()
+                    .filter(e -> e.nombre().equalsIgnoreCase(textoLimpio))
+                    .map(Catalogo::id).findFirst().orElse(null);
+            String nombreLibre = empleadoId != null ? null : textoLimpio;
             LocalDate inicio = dpInicio.getValue();
             String obs = txtObs.getText();
             ocupado[0] = true;
 
             Task<Void> t = new Task<>() {
                 @Override protected Void call() throws Exception {
-                    service.asignar(sel.id(), empleadoId, inicio, obs);
+                    service.asignar(sel.id(), empleadoId, nombreLibre, inicio, obs);
                     return null;
                 }
             };
@@ -395,6 +420,7 @@ public class DispositivosController {
               + ".\nQuedará sin responsable y el historial se conserva.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Finalizar asignación");
+        estilizar(conf);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -409,6 +435,20 @@ public class DispositivosController {
     }
 
     // ---------- utilidades ----------
+
+    /** Estilo de la app para cualquier Dialog/Alert/ChoiceDialog: fondo, botón principal naranja y secundario azul. */
+    private void estilizar(Dialog<?> d) {
+        var pane = d.getDialogPane();
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);                                   // quita el icono azul de "?"
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : "btn-primario");
+        }
+    }
 
     private static EstadosFuncionales.Categoria categoria(Dispositivo d) {
         return EstadosFuncionales.categoria(d.estadoFuncional());
@@ -440,15 +480,17 @@ public class DispositivosController {
         return c == null ? null : c.id();
     }
 
-    private static String textoGarantia(LocalDate g) {
-        if (g == null) return "—";
-        long dias = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), g);
-        if (dias < 0) return g + " (vencida)";
-        if (dias <= 60) return g + " (" + dias + " d)";
-        return g.toString();
-    }
-
     private static String nvl(String s, String def) { return s == null ? def : s; }
+    
+    //sede y ubicacion unidas
+    private static String textoUbicacion(Dispositivo d) {
+        String sede = d.sede();
+        String ubicacion = d.ubicacion();
+        if (sede == null && ubicacion == null) return "—";
+        if (sede == null) return ubicacion;
+        if (ubicacion == null) return sede;
+        return sede + " — " + ubicacion;
+    }
 
     private void error(String mensaje, Throwable t) {
         String detalle = (t == null) ? mensaje : ManejadorErrores.mensajeParaUsuario(t);

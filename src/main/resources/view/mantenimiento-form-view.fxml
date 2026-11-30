@@ -39,7 +39,8 @@
     <HBox spacing="14.0">
         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
             <Label text="Realizado por *" styleClass="campo-label" />
-            <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" promptText="Selecciona un empleado" />
+            <ComboBox fx:id="cmbEmpleado" editable="true" maxWidth="Infinity"
+                      promptText="Escribe o elige quién lo realizó" />
         </VBox>
         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
             <Label text="Estado del equipo tras el mantenimiento" styleClass="campo-label" />

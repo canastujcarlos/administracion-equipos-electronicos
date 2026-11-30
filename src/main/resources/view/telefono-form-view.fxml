@@ -18,26 +18,43 @@
     </stylesheets>
 
     <Label fx:id="lblTitulo" text="Nuevo teléfono" styleClass="page-title" />
+    <Label text="Llena al menos el número, la SIM o el IMEI." styleClass="page-subtitle" />
 
     <VBox spacing="4.0">
-        <Label text="IMEI (15 dígitos) *" styleClass="campo-label" />
+        <Label text="Número" styleClass="campo-label" />
+        <TextField fx:id="txtNumero" promptText="Solo dígitos, puede empezar con +" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="SIM" styleClass="campo-label" />
+        <TextField fx:id="txtSim" promptText="Número de la SIM" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="Proyecto (opcional)" styleClass="campo-label" />
+        <ComboBox fx:id="cmbProyecto" editable="true" maxWidth="Infinity"
+                  promptText="Elige uno o escribe uno nuevo" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="Responsable (opcional, puede ser de otra empresa)" styleClass="campo-label" />
+        <TextField fx:id="txtResponsable" promptText="Nombre tal como lo conoce el proyecto" />
+    </VBox>
+
+    <VBox spacing="4.0">
+        <Label text="IMEI (opcional, 15 dígitos)" styleClass="campo-label" />
         <TextField fx:id="txtImei" promptText="Ej. 490154203237518" />
     </VBox>
 
     <VBox spacing="4.0">
-        <Label text="Marca *" styleClass="campo-label" />
+        <Label text="Marca (opcional)" styleClass="campo-label" />
         <ComboBox fx:id="cmbMarca" editable="true" maxWidth="Infinity"
                   promptText="Elige una o escribe una nueva" />
     </VBox>
 
     <VBox spacing="4.0">
-        <Label text="Número (opcional)" styleClass="campo-label" />
-        <TextField fx:id="txtNumero" promptText="Solo dígitos, puede empezar con +" />
-    </VBox>
-
-    <VBox spacing="4.0">
-        <Label text="Capacidad (GB) *" styleClass="campo-label" />
-        <ComboBox fx:id="cmbCapacidad" maxWidth="Infinity" promptText="Selecciona la capacidad" />  
+        <Label text="Capacidad (GB, opcional)" styleClass="campo-label" />
+        <ComboBox fx:id="cmbCapacidad" maxWidth="Infinity" promptText="Selecciona la capacidad" />
     </VBox>
 
     <Label fx:id="lblError" styleClass="error-label" wrapText="true" />

@@ -119,7 +119,6 @@ public class UsuarioRepository {
                 ps.setString(1, u.username());
                 ps.setString(2, hash);
                 ps.setInt(3, u.rolId());
-                ps.setInt(4, empleadoId);
                 ps.executeUpdate();
             }
         });
@@ -133,7 +132,9 @@ public class UsuarioRepository {
                 ps.setInt(1, u.rolId());
                 ps.setBoolean(2, u.activo());
                 ps.setInt(3, u.id());
-                ps.executeUpdate();
+                if (ps.executeUpdate() == 0)
+                    throw new ReglaNegocioException(
+                            "El usuario ya no existe (otro administrador pudo eliminarlo). Actualiza la lista.");
             }
             if (u.empleadoId() != null) {
                 try (PreparedStatement ps = cn.prepareStatement(
@@ -151,10 +152,13 @@ public class UsuarioRepository {
     public void cambiarPassword(int usuarioId, String hash) throws SQLException {
         DataBaseConnection.ejecutarSinResultado(cn -> {
             try (PreparedStatement ps = cn.prepareStatement(
-                    "UPDATE usuarios SET contrasena_hash = ? WHERE id = ?")) {
+                    "UPDATE usuarios SET contrasena_hash = ?, intentos_fallidos = 0, bloqueado_hasta = NULL "
+                  + "WHERE id = ?")) {
                 ps.setString(1, hash);
                 ps.setInt(2, usuarioId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() == 0)
+                    throw new ReglaNegocioException(
+                            "El usuario ya no existe (otro administrador pudo eliminarlo). Actualiza la lista.");
             }
         });
     }
@@ -215,11 +219,13 @@ public class UsuarioRepository {
                     "DELETE FROM empleados WHERE id = ? "
                   + "AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE empleado_id = ?) "
                   + "AND NOT EXISTS (SELECT 1 FROM equipos WHERE levantado_por_id = ?) "
-                  + "AND NOT EXISTS (SELECT 1 FROM mantenimientos WHERE realizado_por_id = ?)")) {
+                  + "AND NOT EXISTS (SELECT 1 FROM asignaciones_telefono WHERE empleado_id = ?) "
+                  + "AND NOT EXISTS (SELECT 1 FROM asignaciones_dispositivo WHERE empleado_id = ?)")) {
                 ps.setInt(1, empleadoId);
                 ps.setInt(2, empleadoId);
                 ps.setInt(3, empleadoId);
                 ps.setInt(4, empleadoId);
+                ps.setInt(5, empleadoId);
                 empleadoBorrado[0] = ps.executeUpdate() > 0;
             }
         }

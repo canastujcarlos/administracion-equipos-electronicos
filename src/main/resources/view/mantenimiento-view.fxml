@@ -39,12 +39,12 @@
     <TableView fx:id="tabla" VBox.vgrow="ALWAYS">
         <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY" /></columnResizePolicy>
         <columns>
-            <TableColumn fx:id="colFecha" text="Fecha" />
-            <TableColumn fx:id="colCodigo" text="Código" />
-            <TableColumn fx:id="colEquipo" text="Equipo" />
-            <TableColumn fx:id="colTipo" text="Tipo" />
-            <TableColumn fx:id="colDescripcion" text="Descripción" />
-            <TableColumn fx:id="colRealizadoPor" text="Realizado por" />
+            <TableColumn fx:id="colFecha"        text="Fecha"         prefWidth="105.0" minWidth="90.0" />
+            <TableColumn fx:id="colCodigo"       text="Código"        prefWidth="105.0" minWidth="90.0" />
+            <TableColumn fx:id="colEquipo"       text="Equipo"        prefWidth="195.0" minWidth="140.0" />
+            <TableColumn fx:id="colTipo"         text="Tipo"         prefWidth="105.0" minWidth="90.0" />
+            <TableColumn fx:id="colDescripcion"  text="Descripción"   prefWidth="290.0" minWidth="160.0" />
+            <TableColumn fx:id="colRealizadoPor" text="Realizado por" prefWidth="190.0" minWidth="140.0" />
         </columns>
     </TableView>
 

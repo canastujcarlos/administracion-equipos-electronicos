@@ -14,6 +14,8 @@ public class UsuarioService {
 
     private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final int MIN_PASSWORD = 8;
+    private static final int MAX_USERNAME = 50;   // usuarios.username es varchar(50)
+    private static final int MAX_NOMBRE = 100;    // empleados.nombres y apellidos son varchar(100)
 
     /** BCrypt solo considera los primeros 72 bytes de la contrasena; mas alla se ignoran. */
     private static final int MAX_PASSWORD_BYTES = 72;
@@ -65,11 +67,17 @@ public class UsuarioService {
 
     // ---------- reglas ----------
 
-    private void validar(Usuario u) {
+            private void validar(Usuario u) {
         if (u.nombres() == null) throw new ReglaNegocioException("Los nombres son obligatorios.");
+        if (u.nombres().length() > MAX_NOMBRE)
+            throw new ReglaNegocioException("Los nombres no pueden pasar de " + MAX_NOMBRE + " caracteres.");
         if (u.apellidos() == null) throw new ReglaNegocioException("Los apellidos son obligatorios.");
+        if (u.apellidos().length() > MAX_NOMBRE)
+            throw new ReglaNegocioException("Los apellidos no pueden pasar de " + MAX_NOMBRE + " caracteres.");
         if (u.username() == null || !CORREO.matcher(u.username()).matches())
             throw new ReglaNegocioException("Ingresa un correo válido.");
+        if (u.username().length() > MAX_USERNAME)
+            throw new ReglaNegocioException("El correo no puede pasar de " + MAX_USERNAME + " caracteres.");
         if (u.departamentoId() <= 0) throw new ReglaNegocioException("Selecciona el departamento.");
         if (u.rolId() <= 0) throw new ReglaNegocioException("Selecciona el rol.");
     }
@@ -87,7 +95,7 @@ public class UsuarioService {
     }
 
     private Usuario normalizar(Usuario u) {
-        return new Usuario(u.id(), limpiar(u.username()) == null ? null : limpiar(u.username()).toLowerCase(),
+        return new Usuario(u.id(), limpiar(u.username()),
                 u.rolId(), u.rol(), u.empleadoId(),
                 limpiar(u.nombres()), limpiar(u.apellidos()),
                 u.departamentoId(), u.departamento(), u.activo());

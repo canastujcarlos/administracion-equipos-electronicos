@@ -71,9 +71,14 @@ public class AsignacionesController {
             return s == null || !s.vigente();
         }, tabla.getSelectionModel().selectedItemProperty()));
 
-        // Editar y Eliminar necesitan una fila seleccionada (las reglas finas las valida el service)
+        // Editar necesita una fila seleccionada (las reglas finas las valida el service)
         btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
-        btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
+
+        // Eliminar solo con una fila FINALIZADA: una asignación vigente primero se finaliza
+        btnEliminar.disableProperty().bind(Bindings.createBooleanBinding(() -> {
+            Asignacion s = tabla.getSelectionModel().getSelectedItem();
+            return s == null || s.vigente();
+        }, tabla.getSelectionModel().selectedItemProperty()));
 
         // Doble clic = editar
         tabla.setOnMouseClicked(ev -> {
@@ -129,7 +134,7 @@ public class AsignacionesController {
     @FXML
     private void eliminar() {
         Asignacion sel = tabla.getSelectionModel().getSelectedItem();
-        if (sel == null) return;
+        if (sel == null || sel.vigente()) return;
 
         Alert conf = new Alert(AlertType.CONFIRMATION,
                 "Se eliminará la asignación de " + sel.codigoEquipo() + " a " + sel.empleado()

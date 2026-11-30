@@ -11,9 +11,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox styleClass="equipos" spacing="16.0"
-      xmlns="http://javafx.com/javafx/21.0.1" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.AsignacionesController">
+<VBox spacing="16.0" styleClass="equipos" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.com.aliprinsa.administracion.gusto.controller.AsignacionesController">
 
     <stylesheets>
         <URL value="@../css/equipos-view.css" />
@@ -21,19 +19,18 @@
 
     <HBox alignment="CENTER_LEFT" spacing="12.0">
         <VBox spacing="2.0">
-            <Label text="Asignaciones" styleClass="page-title" />
-            <Label text="Responsables de cada equipo e historial" styleClass="page-subtitle" />
+            <Label styleClass="page-title" text="Asignaciones" />
+            <Label styleClass="page-subtitle" text="Responsables de cada equipo e historial (COMPUTADORAS)" />
         </VBox>
         <Region HBox.hgrow="ALWAYS" />
-        <Button fx:id="btnNuevo" text="+ Nueva asignación" onAction="#nueva" styleClass="btn-primario" />
+        <Button fx:id="btnNuevo" onAction="#nueva" styleClass="btn-primario" text="+ Nueva asignación" />
     </HBox>
 
-    <HBox spacing="10.0" alignment="CENTER_LEFT">
-        <TextField fx:id="txtBuscar" promptText="Buscar por equipo, código, empleado o departamento…"
-                   HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+    <HBox alignment="CENTER_LEFT" spacing="10.0">
+        <TextField fx:id="txtBuscar" maxWidth="Infinity" promptText="Buscar por equipo, código, empleado o departamento…" HBox.hgrow="ALWAYS" />
         <ComboBox fx:id="cmbEstado" prefWidth="150.0" />
-        <Button text="Buscar" onAction="#cargar" styleClass="btn-secundario" />
-        <Button text="Limpiar" onAction="#limpiarFiltros" styleClass="btn-secundario" />
+        <Button onAction="#cargar" styleClass="btn-secundario" text="Buscar" />
+        <Button onAction="#limpiarFiltros" styleClass="btn-secundario" text="Limpiar" />
     </HBox>
 
     <TableView fx:id="tabla" VBox.vgrow="ALWAYS">
@@ -49,11 +46,11 @@
         </columns>
     </TableView>
 
-    <HBox spacing="10.0" alignment="CENTER_LEFT">
+    <HBox alignment="CENTER_LEFT" spacing="10.0">
         <Label fx:id="lblResultados" styleClass="page-subtitle" />
         <Region HBox.hgrow="ALWAYS" />
-        <Button fx:id="btnEditar" text="Editar" onAction="#editar" styleClass="btn-secundario" />
-        <Button fx:id="btnFinalizar" text="Finalizar asignación" onAction="#finalizar" styleClass="btn-secundario" />
-        <Button fx:id="btnEliminar" text="Eliminar" onAction="#eliminar" styleClass="btn-peligro" />
+        <Button fx:id="btnEditar" onAction="#editar" styleClass="btn-secundario" text="Editar" />
+        <Button fx:id="btnFinalizar" onAction="#finalizar" styleClass="btn-secundario" text="Finalizar asignación" />
+        <Button fx:id="btnEliminar" onAction="#eliminar" styleClass="btn-peligro" text="Eliminar" />
     </HBox>
 </VBox>

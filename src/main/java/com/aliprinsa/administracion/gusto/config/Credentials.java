@@ -10,7 +10,7 @@ import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
  *   GUSTO_DB_PASS   (obligatoria)  contrasena de ese usuario
  *   GUSTO_DB_HOST   (opcional)     por defecto: localhost
  *   GUSTO_DB_PORT   (opcional)     por defecto: 3306
- *   GUSTO_DB_NAME   (opcional)     por defecto: administracion_equipo_electronico
+ *   GUSTO_DB_NAME   (opcional)     por defecto: administracion_equipos_electronicos
  *
  * Los nombres URL_DB, USER_DB y PASS_DB se mantienen para no tocar DataBaseConnection.
  *
@@ -27,7 +27,7 @@ public final class Credentials {
     static {
         String host = opcional("GUSTO_DB_HOST", "localhost");
         String puerto = opcional("GUSTO_DB_PORT", "3306");
-        String bd = opcional("GUSTO_DB_NAME", "administracion_equipo_electronico");
+        String bd = opcional("GUSTO_DB_NAME", "administracion_equipos_electronicos");
 
         URL_DB = "jdbc:mysql://" + host + ":" + puerto + "/" + bd
                 + "?connectTimeout=5000&socketTimeout=30000";

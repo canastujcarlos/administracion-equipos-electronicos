@@ -23,8 +23,9 @@ import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 public class MantenimientoFormController {
 
     @FXML private Label lblTitulo, lblError;
-    @FXML private ComboBox<Catalogo> cmbEquipo, cmbEmpleado, cmbEstadoPost;
+    @FXML private ComboBox<Catalogo> cmbEquipo, cmbEstadoPost;
     @FXML private ComboBox<String> cmbTipo;
+    @FXML private ComboBox<String> cmbEmpleado;   // editable: "Realizado por" es texto libre con sugerencias
     @FXML private DatePicker dpFecha;
     @FXML private TextArea txtDescripcion;
 
@@ -33,8 +34,8 @@ public class MantenimientoFormController {
     private boolean guardado = false;
     private boolean ocupado = false;   // evita doble clic: no hay UNIQUE que frene un mantenimiento duplicado
 
-    private record Datos(List<Catalogo> equipos, List<Catalogo> empleados,
-                         List<Catalogo> estados, Integer empleadoActual) {}
+    private record Datos(List<Catalogo> equipos, List<String> sugerencias,
+                         List<Catalogo> estados, String nombreActual) {}
 
     public boolean seGuardo() { return guardado; }
 
@@ -44,6 +45,7 @@ public class MantenimientoFormController {
                 MantenimientoService.PREVENTIVO, MantenimientoService.CORRECTIVO));
         cmbTipo.getSelectionModel().selectFirst();
         dpFecha.setValue(LocalDate.now());
+        cmbEmpleado.setEditable(true);
     }
 
     /** Llamar justo después de cargar el FXML. null = nuevo mantenimiento. */
@@ -58,8 +60,8 @@ public class MantenimientoFormController {
 
         Task<Datos> task = new Task<>() {
             @Override protected Datos call() throws Exception {
-                return new Datos(service.equiposMantenibles(), service.empleadosActivos(),
-                                 service.estadosFuncionales(), service.empleadoIdDe(username));
+                return new Datos(service.equiposMantenibles(), service.sugerenciasRealizadoPor(),
+                                 service.estadosFuncionales(), service.nombreEmpleadoDe(username));
             }
         };
         task.setOnSucceeded(ev -> {
@@ -71,7 +73,7 @@ public class MantenimientoFormController {
                 equipos.add(0, new Catalogo(editado.equipoId(), editado.codigoEquipo() + " · " + editado.equipo()));
             }
             cmbEquipo.setItems(FXCollections.observableArrayList(equipos));
-            cmbEmpleado.setItems(FXCollections.observableArrayList(d.empleados()));
+            cmbEmpleado.setItems(FXCollections.observableArrayList(d.sugerencias()));
 
             List<Catalogo> estados = new ArrayList<>();
             estados.add(new Catalogo(0, "Sin cambios"));
@@ -81,8 +83,8 @@ public class MantenimientoFormController {
 
             if (editado != null) {
                 llenarCampos(editado);
-            } else if (d.empleadoActual() != null) {
-                seleccionar(cmbEmpleado, d.empleadoActual());
+            } else if (d.nombreActual() != null) {
+                cmbEmpleado.setValue(d.nombreActual());
             }
         });
         task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
@@ -94,7 +96,7 @@ public class MantenimientoFormController {
         cmbEquipo.setDisable(true);                 // el equipo no se cambia al editar
         cmbTipo.setValue(m.tipo());
         dpFecha.setValue(m.fecha());
-        seleccionar(cmbEmpleado, m.realizadoPorId());
+        cmbEmpleado.setValue(m.realizadoPor());
         txtDescripcion.setText(m.descripcion());
     }
 
@@ -103,13 +105,17 @@ public class MantenimientoFormController {
         if (ocupado) return;
         lblError.setText("");
 
+        // En un ComboBox editable, getValue() no refleja lo escrito hasta que se confirma:
+        // por eso se lee directamente el texto del editor.
+        String realizadoPor = cmbEmpleado.getEditor().getText();
+
         Mantenimiento m = new Mantenimiento(
                 editado == null ? null : editado.id(),
                 idDe(cmbEquipo), null, null,
                 dpFecha.getValue(),
                 cmbTipo.getValue(),
                 txtDescripcion.getText(),
-                idDe(cmbEmpleado), null);
+                realizadoPor);
         int estadoPostId = idDe(cmbEstadoPost);
         ocupado = true;
 
@@ -138,7 +144,7 @@ public class MantenimientoFormController {
 
     // ---------- utilidades ----------
 
-    private static int idDe( ComboBox<Catalogo> cmb) {
+    private static int idDe(ComboBox<Catalogo> cmb) {
         return cmb.getValue() == null ? 0 : cmb.getValue().id();
     }
 

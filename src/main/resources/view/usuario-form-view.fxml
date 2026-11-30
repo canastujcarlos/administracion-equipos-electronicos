@@ -61,7 +61,8 @@
         </HBox>
     </VBox>
 
-    <CheckBox fx:id="chkActivo" text="Usuario activo (puede iniciar sesión)" selected="true" />
+    <CheckBox fx:id="chkActivo" text="Usuario activo (puede iniciar sesión)" selected="true"
+              styleClass="check-atencion" />
 
     <Label fx:id="lblError" styleClass="error-label" wrapText="true" />
 

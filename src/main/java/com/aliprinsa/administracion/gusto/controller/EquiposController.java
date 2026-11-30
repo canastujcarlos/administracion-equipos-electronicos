@@ -21,6 +21,7 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -46,6 +47,7 @@ import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 public class EquiposController {
 
     private static final String FORM_FXML = "/main/resources/view/equipo-form-view.fxml";
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<Catalogo> cmbTipo;
@@ -58,7 +60,7 @@ public class EquiposController {
 
     @FXML private TableView<Equipo> tabla;
     @FXML private TableColumn<Equipo, String> colCodigo, colTipo, colMarca, colModelo, colSerie,
-                                              colUbicacion, colEstado, colResponsable, colGarantia;
+                                              colUbicacion, colEstado, colResponsable;
 
     private final EquipoService service = new EquipoService(new EquipoRepository());
 
@@ -73,7 +75,7 @@ public class EquiposController {
         btnEditar.setVisible(false); btnEditar.setManaged(false);
         btnBaja.setVisible(false); btnBaja.setManaged(false);
     }
-    // NUEVO: Eliminar solo lo ve el administrador
+    //Eliminar solo lo ve el administrador
     if (!SesionActual.esAdministrador()) {
         btnEliminar.setVisible(false); btnEliminar.setManaged(false);
     }
@@ -83,10 +85,22 @@ public class EquiposController {
     colMarca.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().marca()));
     colModelo.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().modelo()));
     colSerie.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().numeroSerie()));
-    colUbicacion.setCellValueFactory(c -> new ReadOnlyStringWrapper(nvl(c.getValue().ubicacion(), "—")));
+    colUbicacion.setCellValueFactory(c -> new ReadOnlyStringWrapper(sedeYUbicacion(c.getValue())));
+    colUbicacion.setCellFactory(col -> new TableCell<>() {
+        @Override
+        protected void updateItem(String texto, boolean empty) {
+            super.updateItem(texto, empty);
+            if (empty || texto == null) {
+                setText(null);
+                setTooltip(null);
+                return;
+            }
+            setText(texto);
+            setTooltip(new javafx.scene.control.Tooltip(texto));
+        }
+    });
     colEstado.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().estadoFuncional()));
-    colResponsable.setCellValueFactory(c -> new ReadOnlyStringWrapper(nvl(c.getValue().responsable(), "Sin responsable")));
-    colGarantia.setCellValueFactory(c -> new ReadOnlyStringWrapper(textoGarantia(c.getValue().garantiaHasta())));
+    colResponsable.setCellValueFactory(c -> new ReadOnlyStringWrapper(nvl(c.getValue().responsable(), "Sin asignar")));
 
     // Estado como insignia pastel
     colEstado.setCellFactory(col -> new TableCell<>() {
@@ -111,7 +125,7 @@ public class EquiposController {
     btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
     btnBaja.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
 
-    // NUEVO: Eliminar solo se habilita con una fila seleccionada que YA esta dada de baja
+    // Eliminar solo se habilita con una fila seleccionada que YA esta dada de baja
     btnEliminar.disableProperty().bind(Bindings.createBooleanBinding(() -> {
         Equipo s = tabla.getSelectionModel().getSelectedItem();
         return s == null || !esBaja(s);
@@ -184,6 +198,7 @@ public class EquiposController {
         dlg.setHeaderText("Recuperar computadora " + sel.codigoInventario()
         + "\nSi tenía responsable, su asignación se restablecerá.");
         dlg.setContentText("Estado al que vuelve:");
+        estilizar(dlg);
 
         Optional<Catalogo> elegido = dlg.showAndWait();
         if (elegido.isEmpty()) return;
@@ -265,6 +280,7 @@ public class EquiposController {
           + "El historial se conserva.\n\n¿Continuar?",
             ButtonType.YES, ButtonType.NO);
     conf.setHeaderText("Dar de baja computadora");
+    estilizar(conf);
     if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
     Task<Void> task = new Task<>() {
@@ -290,6 +306,7 @@ public class EquiposController {
     dlg.setHeaderText("Eliminar computadora " + sel.codigoInventario()
             + "\nDejará de aparecer en el inventario. Su historial se conserva.");
     dlg.setContentText("Motivo:");
+    estilizar(dlg);
     Optional<String> motivo = dlg.showAndWait();
     if (motivo.isEmpty()) return;
 
@@ -299,6 +316,7 @@ public class EquiposController {
           + "Esta acción no se puede deshacer desde la aplicación.",
             ButtonType.YES, ButtonType.NO);
     conf.setHeaderText("Eliminar computadora");
+    estilizar(conf);
     if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
     Task<Void> task = new Task<>() {
@@ -398,16 +416,32 @@ public class EquiposController {
         return c == null ? null : c.id();
     }
 
-    private static String textoGarantia(LocalDate g) {
-        if (g == null) return "—";
-        long dias = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), g);
-        if (dias < 0) return g + " (vencida)";
-        if (dias <= 60) return g + " (" + dias + " d)";
-        return g.toString();
-    }
-
     private static String nvl(String s, String def) {
         return s == null ? def : s;
+    }
+
+    /** Sede y ubicación juntas, como "Oficina Central — KM 10.5"; si falta alguna, solo se muestra la otra. */
+    private static String sedeYUbicacion(Equipo e) {
+        String sede = e.sede();
+        String ubicacion = e.ubicacion();
+        if (sede == null && ubicacion == null) return "—";
+        if (sede == null) return ubicacion;
+        if (ubicacion == null) return sede;
+        return sede + " — " + ubicacion;
+    }
+
+    /** Estilo de la app para cualquier Dialog/Alert/ChoiceDialog: fondo, botón principal naranja y secundario azul. */
+    private void estilizar(Dialog<?> d) {
+        var pane = d.getDialogPane();
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);                                   // quita el icono azul de "?"
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : "btn-primario");
+        }
     }
 
     private void error(String mensaje, Throwable t) {

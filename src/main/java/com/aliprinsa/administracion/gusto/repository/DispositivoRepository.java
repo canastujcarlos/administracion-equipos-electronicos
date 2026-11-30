@@ -14,7 +14,6 @@ import java.util.Set;
 import main.java.com.aliprinsa.administracion.gusto.config.DataBaseConnection;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Dispositivo;
-import main.java.com.aliprinsa.administracion.gusto.util.EstadosFuncionales;
 import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
 
 /**
@@ -22,6 +21,11 @@ import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
  * tipos_dispositivo, marcas, sedes y ubicaciones; LEE estados y empleados. No toca equipos ni teléfonos.
  */
 public class DispositivoRepository {
+    
+    /** Responsable de la asignación vigente: el empleado, o el nombre escrito a mano. */
+    private static final String RESPONSABLE_SQL =
+          "COALESCE(CONCAT(emp.nombres, ' ', emp.apellidos) COLLATE utf8mb4_unicode_ci, "
+        + "asg.responsable_libre COLLATE utf8mb4_unicode_ci)";
 
     private static final String SELECT_BASE =
           "SELECT d.id, d.codigo_inventario, d.tipo_dispositivo_id, td.nombre AS tipo, "
@@ -29,8 +33,8 @@ public class DispositivoRepository {
         + "       d.ubicacion_id, ub.nombre AS ubicacion, s.nombre AS sede, "
         + "       d.estado_fisico_id, ef.nombre AS estado_fisico, "
         + "       d.estado_funcional_id, efu.nombre AS estado_funcional, d.requiere_atencion, "
-        + "       d.fecha_compra, d.garantia_hasta, d.observaciones, "
-        + "       CONCAT(emp.nombres, ' ', emp.apellidos) AS responsable, "
+        + "       d.observaciones, "
+        + "       " + RESPONSABLE_SQL + " AS responsable, "
         + "       asg.id AS asignacion_id, asg.empleado_id "
         + "FROM dispositivos d "
         + "JOIN tipos_dispositivo td ON td.id = d.tipo_dispositivo_id "
@@ -45,12 +49,12 @@ public class DispositivoRepository {
     private static final String SQL_INSERT =
           "INSERT INTO dispositivos (codigo_inventario, tipo_dispositivo_id, marca_id, modelo, numero_serie, "
         + "ip_address, ubicacion_id, estado_fisico_id, estado_funcional_id, requiere_atencion, "
-        + "fecha_compra, garantia_hasta, observaciones) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        + "observaciones) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
 
     private static final String SQL_UPDATE =
           "UPDATE dispositivos SET codigo_inventario=?, tipo_dispositivo_id=?, marca_id=?, modelo=?, "
         + "numero_serie=?, ip_address=?, ubicacion_id=?, estado_fisico_id=?, estado_funcional_id=?, "
-        + "requiere_atencion=?, fecha_compra=?, garantia_hasta=?, observaciones=? WHERE id=?";
+        + "requiere_atencion=?, observaciones=? WHERE id=?";
 
     // ---------- consultas ----------
 
@@ -62,7 +66,7 @@ public class DispositivoRepository {
         if (texto != null && !texto.isBlank()) {
             sql.append("AND (d.codigo_inventario LIKE ? OR d.modelo LIKE ? OR d.numero_serie LIKE ? "
                      + "OR d.ip_address LIKE ? OR m.nombre LIKE ? "
-                     + "OR CONCAT(emp.nombres, ' ', emp.apellidos) LIKE ?) ");
+                     + "OR " + RESPONSABLE_SQL + " LIKE ?) ");
             String like = SqlUtil.like(texto);
             for (int i = 0; i < 6; i++) params.add(like);
         }
@@ -314,27 +318,31 @@ public class DispositivoRepository {
      * Valida y asigna en una transacción. Bloquea la fila del dispositivo (FOR UPDATE) para que dos
      * usuarios no lo asignen a la vez; la BD tiene además un UNIQUE de una asignación vigente por dispositivo.
      */
-    public void asignar(int dispositivoId, int empleadoId, LocalDate inicio, String observaciones) throws SQLException {
+        public void asignar(int dispositivoId, Integer empleadoId, String responsableLibre,
+                        LocalDate inicio, String observaciones) throws SQLException {
         try {
             DataBaseConnection.transaccionSinResultado(cn -> {
                 if (inicio.isAfter(hoyDelServidor(cn)))
                     throw new ReglaNegocioException("La fecha de inicio no puede ser futura.");
                 try (PreparedStatement ps = cn.prepareStatement(
-                        "SELECT d.eliminado, efu.nombre FROM dispositivos d "
+                        "SELECT d.eliminado, efu.codigo FROM dispositivos d "
                       + "JOIN estados_funcionales efu ON efu.id = d.estado_funcional_id "
                       + "WHERE d.id = ? FOR UPDATE OF d")) {
                     ps.setInt(1, dispositivoId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) throw new ReglaNegocioException("El dispositivo seleccionado no existe.");
                         if (rs.getBoolean(1)) throw new ReglaNegocioException("El dispositivo seleccionado fue eliminado.");
-                        if (EstadosFuncionales.categoria(rs.getString(2)) != EstadosFuncionales.Categoria.OK)
+                        if (!"OPERATIVO".equals(rs.getString(2)))
                             throw new ReglaNegocioException("Solo se pueden asignar dispositivos en estado operativo.");
                     }
                 }
-                try (PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM empleados WHERE id = ? AND activo = TRUE")) {
-                    ps.setInt(1, empleadoId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) throw new ReglaNegocioException("El empleado seleccionado no existe o está inactivo.");
+                // Solo se valida el empleado si se eligió uno de la lista; si no, es un nombre escrito a mano
+                if (empleadoId != null) {
+                    try (PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM empleados WHERE id = ? AND activo = TRUE")) {
+                        ps.setInt(1, empleadoId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) throw new ReglaNegocioException("El empleado seleccionado no existe o está inactivo.");
+                        }
                     }
                 }
                 try (PreparedStatement ps = cn.prepareStatement(
@@ -350,11 +358,13 @@ public class DispositivoRepository {
                     }
                 }
                 try (PreparedStatement ps = cn.prepareStatement(
-                        "INSERT INTO asignaciones_dispositivo (dispositivo_id, empleado_id, fecha_inicio, observaciones) VALUES (?,?,?,?)")) {
+                        "INSERT INTO asignaciones_dispositivo (dispositivo_id, empleado_id, responsable_libre, fecha_inicio, observaciones) "
+                      + "VALUES (?,?,?,?,?)")) {
                     ps.setInt(1, dispositivoId);
-                    ps.setInt(2, empleadoId);
-                    ps.setDate(3, Date.valueOf(inicio));
-                    ps.setString(4, observaciones);
+                    setIntNullable(ps, 2, empleadoId);
+                    ps.setString(3, empleadoId == null ? responsableLibre : null);
+                    ps.setDate(4, Date.valueOf(inicio));
+                    ps.setString(5, observaciones);
                     ps.executeUpdate();
                 }
             });
@@ -413,7 +423,7 @@ public class DispositivoRepository {
             throw new ReglaNegocioException("El dispositivo está dado de baja. Usa el botón \"Recuperar\" para devolverlo a servicio.");
     }
 
-    /** Parámetros comunes de INSERT y UPDATE (13). Devuelve el siguiente índice libre. */
+    /** Parámetros comunes de INSERT y UPDATE (12). Devuelve el siguiente índice libre. */
     private int enlazar(PreparedStatement ps, Dispositivo d, Integer ubicacionId) throws SQLException {
         int i = 1;
         ps.setString(i++, d.codigoInventario());
@@ -426,8 +436,6 @@ public class DispositivoRepository {
         ps.setInt(i++, d.estadoFisicoId());
         ps.setInt(i++, d.estadoFuncionalId());
         ps.setBoolean(i++, d.requiereAtencion());
-        setDateNullable(ps, i++, d.fechaCompra());
-        setDateNullable(ps, i++, d.garantiaHasta());
         ps.setString(i++, d.observaciones());
         return i;
     }
@@ -470,8 +478,8 @@ public class DispositivoRepository {
                 rs.getInt("estado_fisico_id"), rs.getString("estado_fisico"),
                 rs.getInt("estado_funcional_id"), rs.getString("estado_funcional"),
                 rs.getBoolean("requiere_atencion"),
-                aLocalDate(rs.getDate("fecha_compra")),
-                aLocalDate(rs.getDate("garantia_hasta")),
+                null,   // fecha de compra: ya no se usa
+                null,
                 rs.getString("observaciones"),
                 rs.getString("responsable"),
                 intONull(rs, "asignacion_id"),
@@ -495,8 +503,6 @@ public class DispositivoRepository {
             throw new ReglaNegocioException("Ya existe un dispositivo con ese número de serie (puede estar eliminado).");
         if (e.getErrorCode() == 1062)
             throw new ReglaNegocioException("Otro usuario acaba de registrar o asignar este dispositivo. Actualiza e inténtalo de nuevo.");
-        if (e.getErrorCode() == 3819)
-            throw new ReglaNegocioException("La garantía no puede vencer antes de la fecha de compra.");
         if (e.getErrorCode() == 1452)
             throw new ReglaNegocioException("Alguno de los datos elegidos (tipo, marca, estado o empleado) ya no existe. Actualiza e inténtalo de nuevo.");
         throw e;

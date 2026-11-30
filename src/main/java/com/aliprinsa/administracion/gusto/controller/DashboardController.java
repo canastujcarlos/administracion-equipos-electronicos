@@ -19,7 +19,6 @@ public class DashboardController {
 
     @FXML private Label lblTotal;
     @FXML private Label lblOperativos;
-    @FXML private Label lblGarantias;
     @FXML private Label lblSinAsignar;
     @FXML private Label lblComputadoras;
     @FXML private Label lblDispositivos;
@@ -77,7 +76,6 @@ public class DashboardController {
     private void mostrar(DashboardDTOResponse d) {
         lblTotal.setText(String.valueOf(d.getTotalEquipos()));
         lblOperativos.setText(String.valueOf(d.getOperativos()));
-        lblGarantias.setText(String.valueOf(d.getGarantiasPorVencer()));
         lblSinAsignar.setText(String.valueOf(d.getSinAsignar()));
         lblComputadoras.setText(String.valueOf(d.getTotalComputadoras()));
         lblDispositivos.setText(String.valueOf(d.getTotalDispositivos()));

@@ -107,25 +107,12 @@
                 <Label text="Fecha de levantamiento" styleClass="campo-label" />
                 <DatePicker fx:id="dpLevantamiento" maxWidth="Infinity" />
             </VBox>
-            <CheckBox fx:id="chkRequiereAtencion" text="Requiere atención"
+            <CheckBox fx:id="chkRequiereAtencion" text="Requiere atención" styleClass="check-atencion"
                       GridPane.columnIndex="1" GridPane.rowIndex="9" GridPane.valignment="BOTTOM" />
-
-            <!-- ===== Compra y garantía ===== -->
-            <Label text="Compra y garantía" styleClass="seccion-titulo"
-                   GridPane.columnIndex="0" GridPane.columnSpan="2" GridPane.rowIndex="10" />
-
-            <VBox spacing="4.0" GridPane.columnIndex="0" GridPane.rowIndex="11">
-                <Label text="Fecha de compra" styleClass="campo-label" />
-                <DatePicker fx:id="dpCompra" maxWidth="Infinity" />
-            </VBox>
-            <VBox spacing="4.0" GridPane.columnIndex="1" GridPane.rowIndex="11">
-                <Label text="Garantía hasta" styleClass="campo-label" />
-                <DatePicker fx:id="dpGarantia" maxWidth="Infinity" />
-            </VBox>
 
             <!-- ===== Datos de cómputo (solo PC: Laptop, Desktop, All-in-One, Mini PC, Servidor) ===== -->
             <VBox fx:id="boxComputo" spacing="10.0" visible="false"
-                  GridPane.columnIndex="0" GridPane.columnSpan="2" GridPane.rowIndex="12">
+                  GridPane.columnIndex="0" GridPane.columnSpan="2" GridPane.rowIndex="10">
                 <Label text="Datos de cómputo" styleClass="seccion-titulo" />
                 <GridPane hgap="14.0" vgap="10.0">
                     <columnConstraints>
@@ -138,8 +125,8 @@
                         <TextField fx:id="txtProcesador" promptText="Intel Core i5-1135G7" />
                     </VBox>
                     <VBox spacing="4.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                        <Label text="RAM (GB)" styleClass="campo-label" />
-                        <TextField fx:id="txtRam" promptText="8" />
+                      <Label text="RAM" styleClass="campo-label" />
+                        <ComboBox fx:id="cmbRam" maxWidth="Infinity" />
                     </VBox>
 
                     <VBox spacing="4.0" GridPane.columnIndex="0" GridPane.rowIndex="1">
@@ -147,8 +134,8 @@
                         <ComboBox fx:id="cmbTipoDisco" maxWidth="Infinity" />
                     </VBox>
                     <VBox spacing="4.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                        <Label text="Capacidad del disco (GB)" styleClass="campo-label" />
-                        <TextField fx:id="txtCapacidadDisco" promptText="256" />
+                      <Label text="Capacidad del disco" styleClass="campo-label" />
+                        <ComboBox fx:id="cmbCapacidadDisco" maxWidth="Infinity" />
                     </VBox>
 
                     <VBox spacing="4.0" GridPane.columnIndex="0" GridPane.rowIndex="2">
@@ -173,13 +160,13 @@
 
             <!-- ===== Notas ===== -->
             <Label text="Notas" styleClass="seccion-titulo"
-                   GridPane.columnIndex="0" GridPane.columnSpan="2" GridPane.rowIndex="13" />
+                   GridPane.columnIndex="0" GridPane.columnSpan="2" GridPane.rowIndex="11" />
 
-            <VBox spacing="4.0" GridPane.columnIndex="0" GridPane.rowIndex="14">
+            <VBox spacing="4.0" GridPane.columnIndex="0" GridPane.rowIndex="12">
                 <Label text="Accesorios" styleClass="campo-label" />
                 <TextArea fx:id="txtAccesorios" prefRowCount="3" wrapText="true" />
             </VBox>
-            <VBox spacing="4.0" GridPane.columnIndex="1" GridPane.rowIndex="14">
+            <VBox spacing="4.0" GridPane.columnIndex="1" GridPane.rowIndex="12">
                 <Label text="Observaciones" styleClass="campo-label" />
                 <TextArea fx:id="txtObservaciones" prefRowCount="3" wrapText="true" />
             </VBox>
