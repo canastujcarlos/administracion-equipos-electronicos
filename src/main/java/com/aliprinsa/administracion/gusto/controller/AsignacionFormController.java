@@ -100,6 +100,12 @@ public class AsignacionFormController {
     @FXML
     private void guardar() {
         if (ocupado) return;
+        
+    if (panelNuevoEmpleado.isVisible()) {
+    mostrarError("Termina o cancela el nuevo empleado antes de guardar la asignación.");
+    return;
+    }
+        
         lblError.setText("");
 
         int equipoId = idDe(busquedaEquipo.seleccionado());

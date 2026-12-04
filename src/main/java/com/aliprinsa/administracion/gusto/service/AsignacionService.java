@@ -53,8 +53,8 @@ public class AsignacionService {
         if (repository.existeCorreo(mail))
             throw new ReglaNegocioException("Ya existe un empleado con ese correo.");
     }
-    if (repository.existeEmpleado(nombres, apellidos, departamentoId))
-        throw new ReglaNegocioException("Ya existe un empleado con ese nombre en ese departamento.");
+    if (repository.existeEmpleado(nombres, apellidos))
+    throw new ReglaNegocioException("Ya existe un empleado con ese nombre. Elígelo en la lista; si es otra persona, diferéncialas (por ejemplo con una inicial).");
 
     int id = repository.crearEmpleado(nombres, apellidos, mail, departamentoId);
     return new Catalogo(id, nombres + " " + apellidos);

@@ -21,6 +21,17 @@
 
     <Label fx:id="lblTitulo" text="Nuevo usuario" styleClass="page-title" />
 
+        <VBox fx:id="boxEmpleado" spacing="4.0">
+        <Label text="Empleado existente (opcional)" styleClass="campo-label" />
+        <HBox spacing="8.0">
+            <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                      promptText="Escribe o elige un empleado que aún no tenga cuenta" />
+            <Button text="Quitar" onAction="#quitarEmpleado" styleClass="btn-secundario" />
+        </HBox>
+        <Label text="Déjalo vacío si es una persona nueva. Si ya está registrada, elígela para no duplicarla."
+               wrapText="true" />
+    </VBox>
+    
     <HBox spacing="14.0">
         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
             <Label text="Nombres *" styleClass="campo-label" />

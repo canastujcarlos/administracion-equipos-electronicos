@@ -30,12 +30,12 @@
         <Label text="Empleado *" styleClass="campo-label" />
         <HBox spacing="8.0">
             <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="Escribe o elige un empleado" />
-            <Button text="+ Nuevo" onAction="#mostrarNuevoEmpleado" styleClass="btn-secundario" />
+            <Button text="+ Nuevo empleado" onAction="#mostrarNuevoEmpleado" styleClass="btn-secundario" />
         </HBox>
     </VBox>
 
     <VBox fx:id="panelNuevoEmpleado" spacing="8.0" visible="false" managed="false">
-        <Label text="Nuevo empleado (sin cuenta de acceso al sistema)" styleClass="campo-label" />
+        <Label text="Nuevo empleado (solo se registra; no podrá iniciar sesión)" styleClass="campo-label" />
         <HBox spacing="8.0">
             <TextField fx:id="txtNuevoNombres" promptText="Nombres *" HBox.hgrow="ALWAYS" />
             <TextField fx:id="txtNuevoApellidos" promptText="Apellidos *" HBox.hgrow="ALWAYS" />

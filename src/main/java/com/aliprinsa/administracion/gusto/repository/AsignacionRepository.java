@@ -92,19 +92,18 @@ public class AsignacionRepository {
         });
     }
 
-    public boolean existeEmpleado(String nombres, String apellidos, int departamentoId) throws SQLException {
-        return DataBaseConnection.ejecutar(cn -> {
-            try (PreparedStatement ps = cn.prepareStatement(
-                    "SELECT 1 FROM empleados WHERE nombres = ? AND apellidos = ? AND departamento_id = ?")) {
-                ps.setString(1, nombres);
-                ps.setString(2, apellidos);
-                ps.setInt(3, departamentoId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next();
-                }
+    public boolean existeEmpleado(String nombres, String apellidos) throws SQLException {
+    return DataBaseConnection.ejecutar(cn -> {
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT 1 FROM empleados WHERE nombres = ? AND apellidos = ?")) {
+            ps.setString(1, nombres);
+            ps.setString(2, apellidos);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
             }
-        });
-    }
+        }
+    });
+}
 
     /** Crea un empleado SIN cuenta de acceso (solo fila en empleados). Devuelve su id. */
     public int crearEmpleado(String nombres, String apellidos, String correo, int departamentoId) throws SQLException {

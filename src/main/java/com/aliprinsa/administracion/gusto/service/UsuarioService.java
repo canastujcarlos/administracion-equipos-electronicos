@@ -9,6 +9,7 @@ import main.java.com.aliprinsa.administracion.gusto.repository.UsuarioRepository
 import main.java.com.aliprinsa.administracion.gusto.security.jbcrypt.BCrypt;
 import main.java.com.aliprinsa.administracion.gusto.util.Permisos;
 import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
+import main.java.com.aliprinsa.administracion.gusto.model.Empleado;
 
 public class UsuarioService {
 
@@ -35,7 +36,10 @@ public class UsuarioService {
 
     public List<Catalogo> roles() throws Exception { return repository.catalogo("roles"); }
     public List<Catalogo> departamentos() throws Exception { return repository.catalogo("departamentos"); }
-
+    public List<Empleado> empleadosSinCuenta()throws Exception{
+     Permisos.exigirAdmin();
+     return repository.empleadosSinCuenta();
+    }
     /**
      * Crea (id == null) o actualiza un usuario. password solo se usa al crear.
      * usernameActual = quien está logueado (para impedir que se quite el rol o se desactive).
@@ -46,11 +50,15 @@ public class UsuarioService {
         Usuario u = normalizar(in);
         validar(u);
 
-        if (u.id() == null) {
-            validarPassword(password);
-            if (repository.existeCorreo(u.username()))
-                throw new ReglaNegocioException("Ya existe un usuario con el correo " + u.username() + ".");
-            repository.crear(u, hash(password));
+    if (u.id() == null) {
+     validarPassword(password);
+    if (repository.existeCorreo(u.username(), u.empleadoId()))
+        throw new ReglaNegocioException("Ya existe un empleado o usuario con el correo " + u.username()
+                + ". Si es la misma persona, elígela en \"Empleado existente\".");
+    if (u.empleadoId() == null && repository.existeEmpleado(u.nombres(), u.apellidos()))
+        throw new ReglaNegocioException("Ya existe un empleado con ese nombre. Si es la misma persona y aún no "
+                + "tiene cuenta, elígela en \"Empleado existente\"; si es otra, diferéncialas (por ejemplo con una inicial).");
+    repository.crear(u, hash(password));
         } else {
             boolean esUnoMismo = u.username().equalsIgnoreCase(usernameActual);
             if (esUnoMismo && (!u.activo() || u.rolId() != repository.rolIdDe("Administrador")))
