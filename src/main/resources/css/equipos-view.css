@@ -617,10 +617,17 @@
 }
 
 .celda-combo-eliminable:filled {
-    -fx-background-color: #f5f9ff;
+    -fx-background-color: #e3eefa;
+}
+.celda-combo-eliminable:filled .label {
+    -fx-text-fill: #1e3a5f;
 }
 
-.celda-combo-eliminable:filled:hover {
-    -fx-background-color: #fff3e0;
-    -fx-font-weight: bold;
+.celda-combo-eliminable:filled:hover,
+.celda-combo-eliminable:filled:selected {
+    -fx-background-color: #ffd9b3;
+}
+.celda-combo-eliminable:filled:hover .label,
+.celda-combo-eliminable:filled:selected .label {
+    -fx-text-fill: #9a3412;
 }

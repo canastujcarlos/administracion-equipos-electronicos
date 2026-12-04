@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import main.java.com.aliprinsa.administracion.gusto.config.DataBaseConnection;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
+import main.java.com.aliprinsa.administracion.gusto.model.Empleado;
 import main.java.com.aliprinsa.administracion.gusto.model.Usuario;
 import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
 
@@ -94,12 +95,61 @@ public class UsuarioRepository {
         });
     }
 
+     /** Empleados activos que todavía no tienen cuenta. */
+    public List<Empleado> empleadosSinCuenta() throws SQLException {
+    final String sql = "SELECT e.id, e.nombres, e.apellidos, e.correo, e.departamento_id "
+                     + "FROM empleados e "
+                     + "WHERE e.activo = TRUE AND NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.empleado_id = e.id) "
+                     + "ORDER BY e.nombres, e.apellidos";
+    return DataBaseConnection.ejecutar(cn -> {
+        List<Empleado> lista = new ArrayList<>();
+        try (PreparedStatement ps = cn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) lista.add(new Empleado(rs.getInt("id"), rs.getString("nombres"),
+                    rs.getString("apellidos"), rs.getString("correo"), rs.getInt("departamento_id")));
+        }
+        return lista;
+    });
+    }
+
+    /** Igual que existeCorreo(correo), pero ignora al empleado que se está vinculando. */
+    public boolean existeCorreo(String correo, Integer excluirEmpleadoId) throws SQLException {
+    if (excluirEmpleadoId == null) return existeCorreo(correo);
+    final String sql = "SELECT 1 FROM empleados WHERE correo = ? AND id <> ? "
+                     + "UNION SELECT 1 FROM usuarios WHERE username = ?";
+    return DataBaseConnection.ejecutar(cn -> {
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, correo);
+            ps.setInt(2, excluirEmpleadoId);
+            ps.setString(3, correo);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    });
+   } 
+
+  /** true si ya existe un empleado con ese nombre (sin distinguir mayúsculas ni tildes). */
+  public boolean existeEmpleado(String nombres, String apellidos) throws SQLException {
+    return DataBaseConnection.ejecutar(cn -> {
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT 1 FROM empleados WHERE nombres = ? AND apellidos = ?")) {
+            ps.setString(1, nombres);
+            ps.setString(2, apellidos);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+     });
+    }
+  
     // ---------- Escritura ----------
 
-    /** Empleado + usuario en una sola transacción. El correo funciona como username. */
-    public void crear(Usuario u, String hash) throws SQLException {
-        DataBaseConnection.transaccionSinResultado(cn -> {
-            int empleadoId;
+    /** Si u.empleadoId() es null crea empleado + cuenta; si trae id, vincula la cuenta a ese empleado. */
+public void crear(Usuario u, String hash) throws SQLException {
+    DataBaseConnection.transaccionSinResultado(cn -> {
+        int empleadoId;
+        if (u.empleadoId() == null) {
             try (PreparedStatement ps = cn.prepareStatement(
                     "INSERT INTO empleados (nombres, apellidos, correo, departamento_id) VALUES (?,?,?,?)",
                     Statement.RETURN_GENERATED_KEYS)) {
@@ -113,17 +163,46 @@ public class UsuarioRepository {
                     empleadoId = keys.getInt(1);
                 }
             }
+        } else {
+            empleadoId = u.empleadoId();
+            String correoActual;
             try (PreparedStatement ps = cn.prepareStatement(
-                    "INSERT INTO usuarios (username, contrasena_hash, rol_id, empleado_id, activo) "
-                  + "VALUES (?,?,?,?,TRUE)")) {
-                ps.setString(1, u.username());
-                ps.setString(2, hash);
-                ps.setInt(3, u.rolId());
-                ps.setInt(4, empleadoId);
-                ps.executeUpdate();
+                    "SELECT correo FROM empleados WHERE id = ? FOR UPDATE")) {
+                ps.setInt(1, empleadoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next())
+                        throw new ReglaNegocioException("El empleado ya no existe. Actualiza la lista.");
+                    correoActual = rs.getString(1);
+                }
             }
-        });
-    }
+            try (PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM usuarios WHERE empleado_id = ?")) {
+                ps.setInt(1, empleadoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) throw new ReglaNegocioException("Ese empleado ya tiene una cuenta.");
+                }
+            }
+            if (correoActual == null) {
+                try (PreparedStatement ps = cn.prepareStatement("UPDATE empleados SET correo = ? WHERE id = ?")) {
+                    ps.setString(1, u.username());
+                    ps.setInt(2, empleadoId);
+                    ps.executeUpdate();
+                }
+            } else if (!correoActual.equalsIgnoreCase(u.username())) {
+                throw new ReglaNegocioException("Ese empleado ya tiene el correo " + correoActual
+                        + "; la cuenta debe usar ese mismo correo.");
+            }
+        }
+        try (PreparedStatement ps = cn.prepareStatement(
+                "INSERT INTO usuarios (username, contrasena_hash, rol_id, empleado_id, activo) "
+              + "VALUES (?,?,?,?,TRUE)")) {
+            ps.setString(1, u.username());
+            ps.setString(2, hash);
+            ps.setInt(3, u.rolId());
+            ps.setInt(4, empleadoId);
+            ps.executeUpdate();
+        }
+     });
+   }
 
     /** Actualiza rol y estado del usuario, y nombres/departamento de su empleado. */
     public void actualizar(Usuario u) throws SQLException {
