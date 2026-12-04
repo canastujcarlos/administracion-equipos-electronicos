@@ -3,14 +3,17 @@ package main.java.com.aliprinsa.administracion.gusto.controller;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -21,9 +24,12 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -38,6 +44,7 @@ import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
 public class UsuariosController {
 
     private static final String FORM_FXML = "/main/resources/view/usuario-form-view.fxml";
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<Catalogo> cmbRol;
@@ -58,6 +65,12 @@ public class UsuariosController {
         colRol.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().rol()));
         colEstado.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().activo() ? "Activo" : "Inactivo"));
 
+        // Rol y Estado como insignias pastel (mismas clases CSS que Computadoras)
+        colRol.setCellFactory(col -> celdaInsignia(
+                r -> "Administrador".equalsIgnoreCase(r) ? "badge-admin" : "badge-otro"));
+        colEstado.setCellFactory(col -> celdaInsignia(
+                e -> "Activo".equals(e) ? "badge-ok" : "badge-baja"));
+
         btnEditar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         btnPassword.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         btnEliminar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
@@ -65,6 +78,21 @@ public class UsuariosController {
 
         txtBuscar.setOnAction(e -> cargar());
         cargarFiltros();
+    }
+
+    /** Celda que pinta el texto como insignia; la clase de color la decide la función recibida. */
+    private static TableCell<Usuario, String> celdaInsignia(Function<String, String> claseDe) {
+        return new TableCell<>() {
+            private final Label badge = new Label();
+            @Override protected void updateItem(String texto, boolean empty) {
+                super.updateItem(texto, empty);
+                if (empty || texto == null) { setGraphic(null); setText(null); return; }
+                badge.setText(texto);
+                badge.getStyleClass().setAll("badge", claseDe.apply(texto));
+                setGraphic(badge);
+                setText(null);
+            }
+        };
     }
 
     private void cargarFiltros() {
@@ -139,7 +167,9 @@ public class UsuariosController {
         };
         task.setOnSucceeded(ev -> {
             Alert a = new Alert(AlertType.INFORMATION, "La contraseña de " + sel.username() + " fue actualizada.");
-            a.setHeaderText(null);
+            a.setHeaderText("Contraseña actualizada");
+            a.initOwner(tabla.getScene().getWindow());
+            estilizar(a, false);
             a.showAndWait();
         });
         task.setOnFailed(ev -> error("No se pudo cambiar la contraseña", task.getException()));
@@ -157,6 +187,7 @@ public class UsuariosController {
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Eliminar usuario");
         conf.initOwner(tabla.getScene().getWindow());
+        estilizar(conf, true);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         String actual = SesionActual.getUsername();
@@ -171,7 +202,9 @@ public class UsuariosController {
                     ? "La cuenta fue eliminada."
                     : "La cuenta fue eliminada. Su registro de empleado se conserva porque tiene historial "
                     + "(asignaciones, equipos o mantenimientos).");
-            a.setHeaderText(null);
+            a.setHeaderText("Usuario eliminado");
+            a.initOwner(tabla.getScene().getWindow());
+            estilizar(a, false);
             a.showAndWait();
         });
         task.setOnFailed(ev -> { cargar(); error("No se pudo eliminar el usuario", task.getException()); });
@@ -184,17 +217,61 @@ public class UsuariosController {
         d.setTitle("Restablecer contraseña");
         d.setHeaderText("Nueva contraseña para " + usuario);
 
+        // Cada campo tiene versión oculta (PasswordField) y visible (TextField), sincronizadas
         PasswordField p1 = new PasswordField();
         p1.setPromptText("Mínimo 8 caracteres");
+        TextField v1 = new TextField();
+        v1.setPromptText("Mínimo 8 caracteres");
         PasswordField p2 = new PasswordField();
         p2.setPromptText("Repite la contraseña");
-        Label lblErr = new Label();
-        lblErr.setStyle("-fx-text-fill: #dc2626;");
+        TextField v2 = new TextField();
+        v2.setPromptText("Repite la contraseña");
+        v1.textProperty().bindBidirectional(p1.textProperty());
+        v2.textProperty().bindBidirectional(p2.textProperty());
 
-        VBox box = new VBox(8, p1, p2, lblErr);
-        box.setPadding(new Insets(10));
+        // Espacio a la derecha del primer campo para que el texto no quede bajo el ojito
+        p1.setStyle("-fx-padding: 9 44 9 12;");
+        v1.setStyle("-fx-padding: 9 44 9 12;");
+
+        // Ojito del login: un solo botón controla los dos campos
+        SimpleBooleanProperty ver = new SimpleBooleanProperty(false);
+        Region icono = new Region();
+        icono.getStyleClass().add("icon-eye");
+        Button ojo = new Button();
+        ojo.setGraphic(icono);
+        ojo.getStyleClass().add("btn-eye");
+        ojo.setFocusTraversable(false);
+        ojo.setOnAction(e -> ver.set(!ver.get()));
+        ver.addListener((o, antes, ahora) -> {
+            if (ahora) ojo.getStyleClass().add("btn-eye-on");
+            else ojo.getStyleClass().remove("btn-eye-on");
+        });
+
+        for (PasswordField p : new PasswordField[]{p1, p2}) {
+            p.visibleProperty().bind(ver.not());
+            p.managedProperty().bind(ver.not());
+        }
+        for (TextField v : new TextField[]{v1, v2}) {
+            v.visibleProperty().bind(ver);
+            v.managedProperty().bind(ver);
+        }
+
+        StackPane campo1 = new StackPane(p1, v1, ojo);
+        StackPane.setAlignment(ojo, Pos.CENTER_RIGHT);
+        StackPane.setMargin(ojo, new Insets(0, 6, 0, 0));
+        StackPane campo2 = new StackPane(p2, v2);
+
+        Label lblErr = new Label();
+        lblErr.getStyleClass().add("error-label");
+        lblErr.setWrapText(true);
+
+        VBox box = new VBox(10, campo1, campo2, lblErr);
+        box.getStyleClass().add("form-scroll");
         d.getDialogPane().setContent(box);
         d.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        estilizar(d, false);
+        ((Button) d.getDialogPane().lookupButton(ButtonType.OK)).setText("Guardar");
+        ((Button) d.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Cancelar");
 
         Button ok = (Button) d.getDialogPane().lookupButton(ButtonType.OK);
         ok.addEventFilter(ActionEvent.ACTION, ev -> {
@@ -230,11 +307,26 @@ public class UsuariosController {
         }
     }
 
+    /** Estilo de la app para cualquier Dialog/Alert. Con peligro=true el botón de confirmar va en rosa/rojo. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+        var pane = d.getDialogPane();
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+        }
+    }
+
     private void error(String mensaje, Throwable t) {
         String detalle = (t == null) ? mensaje : ManejadorErrores.mensajeParaUsuario(t);
         Platform.runLater(() -> {
             Alert a = new Alert(AlertType.ERROR, detalle);
             a.setHeaderText(mensaje);
+            estilizar(a, false);
             a.showAndWait();
         });
     }

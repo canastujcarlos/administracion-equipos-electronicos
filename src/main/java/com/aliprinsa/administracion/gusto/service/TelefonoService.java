@@ -52,6 +52,19 @@ public class TelefonoService {
         String n = limpiarNombre(nombre, "proyecto");
         return new Catalogo(repository.obtenerOCrearProyecto(n), n);
     }
+    
+    
+    /** Cuántos teléfonos tiene este proyecto, para avisar al usuario antes de eliminarlo. */
+    public int contarTelefonosPorProyecto(int proyectoId) throws Exception {
+        return repository.contarTelefonosPorProyecto(proyectoId);
+    }
+
+    /** Elimina el proyecto del catálogo. Los teléfonos que lo tenían quedan sin proyecto (no se tocan ni se borran). */
+    public void eliminarProyecto(int proyectoId) throws Exception {
+        Permisos.exigirAdmin();
+        if (proyectoId <= 0) throw new ReglaNegocioException("Selecciona el proyecto.");
+        repository.eliminarProyecto(proyectoId);
+    }
 
     public void crear(String imei, Integer marcaId, String numero, Integer capacidadGb,
                       String sim, Integer proyectoId, String responsable) throws Exception {

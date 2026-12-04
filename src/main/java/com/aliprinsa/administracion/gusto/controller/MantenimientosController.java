@@ -14,6 +14,7 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -30,6 +31,7 @@ import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 public class MantenimientosController {
 
     private static final String FORM_FXML = "/main/resources/view/mantenimiento-form-view.fxml";
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<String> cmbTipo;
@@ -134,6 +136,7 @@ public class MantenimientosController {
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Eliminar mantenimiento");
         conf.initOwner(tabla.getScene().getWindow());
+        estilizar(conf, true);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -172,7 +175,24 @@ public class MantenimientosController {
         Platform.runLater(() -> {
             Alert a = new Alert(AlertType.ERROR, detalle);
             a.setHeaderText(mensaje);
+            estilizar(a, false);
             a.showAndWait();
         });
+    }
+
+    /** Estilo de la app para cualquier Dialog/Alert: fondo, botón principal naranja
+     *  (o rosa/rojo si peligro=true) y secundario azul. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+        var pane = d.getDialogPane();
+        if (d.getOwner() == null) d.initOwner(tabla.getScene().getWindow());
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);                               // quita el icono azul de "?"
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+        }
     }
 }

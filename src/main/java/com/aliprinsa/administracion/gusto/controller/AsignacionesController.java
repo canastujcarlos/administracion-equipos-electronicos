@@ -15,6 +15,7 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -27,10 +28,13 @@ import main.java.com.aliprinsa.administracion.gusto.repository.AsignacionReposit
 import main.java.com.aliprinsa.administracion.gusto.service.AsignacionService;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
+import main.java.com.aliprinsa.administracion.gusto.util.TooltipUtil;
+
 
 public class AsignacionesController {
 
     private static final String FORM_FXML = "/main/resources/view/asignacion-form-view.fxml";
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private TextField txtBuscar;
     @FXML private ComboBox<String> cmbEstado;
@@ -64,6 +68,12 @@ public class AsignacionesController {
                 c.getValue().fechaFin() == null ? "—" : c.getValue().fechaFin().toString()));
         colEstado.setCellValueFactory(c -> new ReadOnlyStringWrapper(
                 c.getValue().vigente() ? "Vigente" : "Finalizada"));
+        
+        
+        // Tooltip automático solo cuando el texto no cabe en la columna
+        TooltipUtil.aplicarTooltipSiTruncado(colEquipo);
+        TooltipUtil.aplicarTooltipSiTruncado(colEmpleado);
+        TooltipUtil.aplicarTooltipSiTruncado(colDepartamento);
 
         // Finalizar solo con una fila vigente seleccionada
         btnFinalizar.disableProperty().bind(Bindings.createBooleanBinding(() -> {
@@ -143,6 +153,7 @@ public class AsignacionesController {
               + "Si el empleado simplemente devolvió el equipo, usa \"Finalizar asignación\".\n\n¿Eliminar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Eliminar asignación");
+        estilizar(conf, true);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -186,6 +197,7 @@ public class AsignacionesController {
               + ".\nEl equipo quedará sin responsable y el historial se conserva.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Finalizar asignación");
+        estilizar(conf, false);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -204,7 +216,24 @@ public class AsignacionesController {
         Platform.runLater(() -> {
             Alert a = new Alert(AlertType.ERROR, detalle);
             a.setHeaderText(mensaje);
+            estilizar(a, false);
             a.showAndWait();
         });
+    }
+
+    /** Estilo de la app para cualquier Dialog/Alert: fondo, botón principal naranja
+     *  (o rosa/rojo si peligro=true) y secundario azul. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+        var pane = d.getDialogPane();
+        if (d.getOwner() == null) d.initOwner(tabla.getScene().getWindow());
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);                               // quita el icono azul de "?"
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+        }
     }
 }

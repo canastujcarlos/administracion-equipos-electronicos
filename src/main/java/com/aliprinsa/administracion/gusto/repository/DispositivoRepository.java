@@ -318,7 +318,7 @@ public class DispositivoRepository {
      * Valida y asigna en una transacción. Bloquea la fila del dispositivo (FOR UPDATE) para que dos
      * usuarios no lo asignen a la vez; la BD tiene además un UNIQUE de una asignación vigente por dispositivo.
      */
-        public void asignar(int dispositivoId, Integer empleadoId, String responsableLibre,
+    public void asignar(int dispositivoId, Integer empleadoId, String responsableLibre,
                         LocalDate inicio, String observaciones) throws SQLException {
         try {
             DataBaseConnection.transaccionSinResultado(cn -> {
@@ -478,8 +478,6 @@ public class DispositivoRepository {
                 rs.getInt("estado_fisico_id"), rs.getString("estado_fisico"),
                 rs.getInt("estado_funcional_id"), rs.getString("estado_funcional"),
                 rs.getBoolean("requiere_atencion"),
-                null,   // fecha de compra: ya no se usa
-                null,
                 rs.getString("observaciones"),
                 rs.getString("responsable"),
                 intONull(rs, "asignacion_id"),
@@ -511,14 +509,6 @@ public class DispositivoRepository {
     private static Integer intONull(ResultSet rs, String col) throws SQLException {
         int v = rs.getInt(col);
         return rs.wasNull() ? null : v;
-    }
-
-    private static LocalDate aLocalDate(Date d) {
-        return d == null ? null : d.toLocalDate();
-    }
-
-    private static void setDateNullable(PreparedStatement ps, int idx, LocalDate d) throws SQLException {
-        if (d == null) ps.setNull(idx, Types.DATE); else ps.setDate(idx, Date.valueOf(d));
     }
 
     private static void setIntNullable(PreparedStatement ps, int idx, Integer v) throws SQLException {

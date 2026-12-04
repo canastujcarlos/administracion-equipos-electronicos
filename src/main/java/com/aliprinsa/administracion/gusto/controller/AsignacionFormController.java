@@ -17,6 +17,7 @@ import main.java.com.aliprinsa.administracion.gusto.model.Asignacion;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.repository.AsignacionRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.AsignacionService;
+import main.java.com.aliprinsa.administracion.gusto.util.ComboBusqueda;
 import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 
@@ -33,6 +34,7 @@ public class AsignacionFormController {
     @FXML private TextField txtNuevoNombres, txtNuevoApellidos, txtNuevoCorreo;
     @FXML private ComboBox<Catalogo> cmbNuevoDepartamento;
 
+    private ComboBusqueda<Catalogo> busquedaEquipo, busquedaEmpleado;   // combos con búsqueda al escribir
     private final AsignacionService service = new AsignacionService(new AsignacionRepository());
     private boolean guardado = false;
     private boolean ocupado = false;   // evita doble clic mientras hay una operación en curso
@@ -55,17 +57,15 @@ public class AsignacionFormController {
     /** Cuando ya llegaron los catalogos: deja el equipo y el empleado de la asignacion elegidos. */
     private void prepararEdicion() {
         Catalogo equipo = new Catalogo(editada.equipoId(), editada.codigoEquipo() + " · " + editada.equipo());
-        cmbEquipo.setItems(FXCollections.observableArrayList(equipo));
-        cmbEquipo.setValue(equipo);
+        busquedaEquipo.setElementos(List.of(equipo));
+        busquedaEquipo.seleccionar(c -> c.id() == equipo.id());
         cmbEquipo.setDisable(true);               // para cambiar de equipo: eliminar y crear otra
 
-        Catalogo actual = cmbEmpleado.getItems().stream()
-                .filter(c -> c.id() == editada.empleadoId()).findFirst().orElse(null);
-        if (actual == null) {                     // por si el empleado ya no figura entre los activos
-            actual = new Catalogo(editada.empleadoId(), editada.empleado());
-            cmbEmpleado.getItems().add(actual);
+        if (!busquedaEmpleado.seleccionar(c -> c.id() == editada.empleadoId())) {
+            // por si el empleado ya no figura entre los activos
+            busquedaEmpleado.agregar(new Catalogo(editada.empleadoId(), editada.empleado()));
+            busquedaEmpleado.seleccionar(c -> c.id() == editada.empleadoId());
         }
-        cmbEmpleado.setValue(actual);
         cmbEmpleado.setDisable(!editada.vigente());   // en el historial no se cambia el responsable
         Platform.runLater(() -> ((Stage) lblError.getScene().getWindow()).sizeToScene());
     }
@@ -75,6 +75,8 @@ public class AsignacionFormController {
     @FXML
     private void initialize() {
         dpInicio.setValue(LocalDate.now());
+        busquedaEquipo = new ComboBusqueda<>(cmbEquipo);
+        busquedaEmpleado = new ComboBusqueda<>(cmbEmpleado);
 
         Task<List<List<Catalogo>>> task = new Task<>() {
             @Override protected List<List<Catalogo>> call() throws Exception {
@@ -82,8 +84,8 @@ public class AsignacionFormController {
             }
         };
         task.setOnSucceeded(ev -> {
-            cmbEquipo.setItems(FXCollections.observableArrayList(task.getValue().get(0)));
-            cmbEmpleado.setItems(FXCollections.observableArrayList(task.getValue().get(1)));
+            busquedaEquipo.setElementos(task.getValue().get(0));
+            busquedaEmpleado.setElementos(task.getValue().get(1));
             cmbNuevoDepartamento.setItems(FXCollections.observableArrayList(task.getValue().get(2)));
             if (editada != null) {
                 prepararEdicion();
@@ -100,8 +102,8 @@ public class AsignacionFormController {
         if (ocupado) return;
         lblError.setText("");
 
-        int equipoId = idDe(cmbEquipo);
-        int empleadoId = idDe(cmbEmpleado);
+        int equipoId = idDe(busquedaEquipo.seleccionado());
+        int empleadoId = idDe(busquedaEmpleado.seleccionado());
         LocalDate inicio = dpInicio.getValue();
         String obs = txtObservaciones.getText();
         ocupado = true;
@@ -164,8 +166,8 @@ public class AsignacionFormController {
         task.setOnSucceeded(ev -> {
             ocupado = false;
             Catalogo nuevo = task.getValue();
-            cmbEmpleado.getItems().add(nuevo);
-            cmbEmpleado.setValue(nuevo);          // queda seleccionado para asignar
+            busquedaEmpleado.agregar(nuevo);
+            busquedaEmpleado.seleccionar(c -> c.id() == nuevo.id());   // queda seleccionado para asignar
             limpiarNuevoEmpleado();
             mostrarPanel(false);
         });
@@ -194,6 +196,10 @@ public class AsignacionFormController {
 
     private static int idDe(ComboBox<Catalogo> cmb) {
         return cmb.getValue() == null ? 0 : cmb.getValue().id();
+    }
+
+    private static int idDe(Catalogo c) {
+        return c == null ? 0 : c.id();
     }
 
     /**

@@ -1,4 +1,4 @@
-package main.java.com.aliprinsa.administracion.gusto.repository;
+ package main.java.com.aliprinsa.administracion.gusto.repository;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -119,6 +119,7 @@ public class UsuarioRepository {
                 ps.setString(1, u.username());
                 ps.setString(2, hash);
                 ps.setInt(3, u.rolId());
+                ps.setInt(4, empleadoId);
                 ps.executeUpdate();
             }
         });
@@ -177,59 +178,61 @@ public class UsuarioRepository {
                 rs.getInt("departamento_id"), rs.getString("departamento"),
                 rs.getBoolean("activo"));
     }
-    
+
     /** Elimina la cuenta. Devuelve true si también se eliminó el empleado (no tenía historial). */
     public boolean eliminar(int usuarioId, String usernameActual) throws SQLException {
-    final boolean[] empleadoBorrado = {false};
-    DataBaseConnection.transaccionSinResultado(cn -> {
-        Integer empleadoId;
-        boolean esAdminActivo;
-        try (PreparedStatement ps = cn.prepareStatement(
-                "SELECT u.username, u.empleado_id, (r.nombre = 'Administrador' AND u.activo = TRUE) "
-              + "FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = ? FOR UPDATE")) {
-            ps.setInt(1, usuarioId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next())
-                    throw new ReglaNegocioException("El usuario ya no existe (otro administrador pudo eliminarlo).");
-                if (rs.getString(1).equalsIgnoreCase(usernameActual))
-                    throw new ReglaNegocioException("No puedes eliminar tu propia cuenta.");
-                int e = rs.getInt(2);
-                empleadoId = rs.wasNull() ? null : e;
-                esAdminActivo = rs.getBoolean(3);
-            }
-        }
-        if (esAdminActivo) {
+        final boolean[] empleadoBorrado = {false};
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            Integer empleadoId;
+            boolean esAdminActivo;
             try (PreparedStatement ps = cn.prepareStatement(
-                    "SELECT COUNT(*) FROM usuarios u JOIN roles r ON r.id = u.rol_id "
-                  + "WHERE r.nombre = 'Administrador' AND u.activo = TRUE AND u.id <> ? FOR UPDATE")) {
+                    "SELECT u.username, u.empleado_id, (r.nombre = 'Administrador' AND u.activo = TRUE) "
+                  + "FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = ? FOR UPDATE")) {
                 ps.setInt(1, usuarioId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    rs.next();
-                    if (rs.getInt(1) == 0)
-                        throw new ReglaNegocioException("No se puede eliminar al único administrador activo.");
+                    if (!rs.next())
+                        throw new ReglaNegocioException("El usuario ya no existe (otro administrador pudo eliminarlo).");
+                    if (rs.getString(1).equalsIgnoreCase(usernameActual))
+                        throw new ReglaNegocioException("No puedes eliminar tu propia cuenta.");
+                    int e = rs.getInt(2);
+                    empleadoId = rs.wasNull() ? null : e;
+                    esAdminActivo = rs.getBoolean(3);
                 }
             }
-        }
-        try (PreparedStatement ps = cn.prepareStatement("DELETE FROM usuarios WHERE id = ?")) {
-            ps.setInt(1, usuarioId);
-            ps.executeUpdate();
-        }
-        if (empleadoId != null) {
-            try (PreparedStatement ps = cn.prepareStatement(
-                    "DELETE FROM empleados WHERE id = ? "
-                  + "AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE empleado_id = ?) "
-                  + "AND NOT EXISTS (SELECT 1 FROM equipos WHERE levantado_por_id = ?) "
-                  + "AND NOT EXISTS (SELECT 1 FROM asignaciones_telefono WHERE empleado_id = ?) "
-                  + "AND NOT EXISTS (SELECT 1 FROM asignaciones_dispositivo WHERE empleado_id = ?)")) {
-                ps.setInt(1, empleadoId);
-                ps.setInt(2, empleadoId);
-                ps.setInt(3, empleadoId);
-                ps.setInt(4, empleadoId);
-                ps.setInt(5, empleadoId);
-                empleadoBorrado[0] = ps.executeUpdate() > 0;
+            if (esAdminActivo) {
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "SELECT COUNT(*) FROM usuarios u JOIN roles r ON r.id = u.rol_id "
+                      + "WHERE r.nombre = 'Administrador' AND u.activo = TRUE AND u.id <> ? FOR UPDATE")) {
+                    ps.setInt(1, usuarioId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        if (rs.getInt(1) == 0)
+                            throw new ReglaNegocioException("No se puede eliminar al único administrador activo.");
+                    }
+                }
             }
-        }
-    });
-    return empleadoBorrado[0];
- }
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM usuarios WHERE id = ?")) {
+                ps.setInt(1, usuarioId);
+                ps.executeUpdate();
+            }
+            if (empleadoId != null) {
+                try (PreparedStatement ps = cn.prepareStatement(
+                        "DELETE FROM empleados WHERE id = ? "
+                      + "AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE empleado_id = ?) "
+                      + "AND NOT EXISTS (SELECT 1 FROM equipos WHERE levantado_por_id = ?) "
+                      + "AND NOT EXISTS (SELECT 1 FROM asignaciones_telefono WHERE empleado_id = ?) "
+                      + "AND NOT EXISTS (SELECT 1 FROM asignaciones_dispositivo WHERE empleado_id = ?) "
+                      + "AND NOT EXISTS (SELECT 1 FROM mantenimientos WHERE realizado_por_empleado_id = ?)")) {
+                    ps.setInt(1, empleadoId);
+                    ps.setInt(2, empleadoId);
+                    ps.setInt(3, empleadoId);
+                    ps.setInt(4, empleadoId);
+                    ps.setInt(5, empleadoId);
+                    ps.setInt(6, empleadoId);
+                    empleadoBorrado[0] = ps.executeUpdate() > 0;
+                }
+            }
+        });
+        return empleadoBorrado[0];
+    }
 }

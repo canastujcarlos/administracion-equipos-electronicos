@@ -16,6 +16,7 @@ import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Mantenimiento;
 import main.java.com.aliprinsa.administracion.gusto.repository.MantenimientoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.MantenimientoService;
+import main.java.com.aliprinsa.administracion.gusto.util.ComboBusqueda;
 import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.SesionActual;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
@@ -30,6 +31,7 @@ public class MantenimientoFormController {
     @FXML private TextArea txtDescripcion;
 
     private final MantenimientoService service = new MantenimientoService(new MantenimientoRepository());
+    private ComboBusqueda<Catalogo> busquedaEquipo;   // combo de equipo con búsqueda al escribir
     private Mantenimiento editado;      // null = alta
     private boolean guardado = false;
     private boolean ocupado = false;   // evita doble clic: no hay UNIQUE que frene un mantenimiento duplicado
@@ -46,6 +48,7 @@ public class MantenimientoFormController {
         cmbTipo.getSelectionModel().selectFirst();
         dpFecha.setValue(LocalDate.now());
         cmbEmpleado.setEditable(true);
+        busquedaEquipo = new ComboBusqueda<>(cmbEquipo);
     }
 
     /** Llamar justo después de cargar el FXML. null = nuevo mantenimiento. */
@@ -72,7 +75,7 @@ public class MantenimientoFormController {
             if (editado != null && equipos.stream().noneMatch(c -> c.id() == editado.equipoId())) {
                 equipos.add(0, new Catalogo(editado.equipoId(), editado.codigoEquipo() + " · " + editado.equipo()));
             }
-            cmbEquipo.setItems(FXCollections.observableArrayList(equipos));
+            busquedaEquipo.setElementos(equipos);
             cmbEmpleado.setItems(FXCollections.observableArrayList(d.sugerencias()));
 
             List<Catalogo> estados = new ArrayList<>();
@@ -92,7 +95,7 @@ public class MantenimientoFormController {
     }
 
     private void llenarCampos(Mantenimiento m) {
-        seleccionar(cmbEquipo, m.equipoId());
+        busquedaEquipo.seleccionar(c -> c.id() == m.equipoId());
         cmbEquipo.setDisable(true);                 // el equipo no se cambia al editar
         cmbTipo.setValue(m.tipo());
         dpFecha.setValue(m.fecha());
@@ -109,9 +112,10 @@ public class MantenimientoFormController {
         // por eso se lee directamente el texto del editor.
         String realizadoPor = cmbEmpleado.getEditor().getText();
 
+        Catalogo equipoElegido = busquedaEquipo.seleccionado();
         Mantenimiento m = new Mantenimiento(
                 editado == null ? null : editado.id(),
-                idDe(cmbEquipo), null, null,
+                equipoElegido == null ? 0 : equipoElegido.id(), null, null,
                 dpFecha.getValue(),
                 cmbTipo.getValue(),
                 txtDescripcion.getText(),
@@ -146,12 +150,6 @@ public class MantenimientoFormController {
 
     private static int idDe(ComboBox<Catalogo> cmb) {
         return cmb.getValue() == null ? 0 : cmb.getValue().id();
-    }
-
-    private static void seleccionar(ComboBox<Catalogo> cmb, int id) {
-        for (Catalogo c : cmb.getItems()) {
-            if (c.id() == id) { cmb.getSelectionModel().select(c); return; }
-        }
     }
 
     private void mostrarError(String msg) {

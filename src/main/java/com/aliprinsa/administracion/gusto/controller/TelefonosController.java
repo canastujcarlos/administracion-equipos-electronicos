@@ -42,7 +42,7 @@ import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.Permisos;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 
-public class TelefonosController {  
+public class TelefonosController {
 
     private static final String FORM_FXML = "/main/resources/view/telefono-form-view.fxml";
     private static final String CSS = "/main/resources/css/equipos-view.css";
@@ -64,7 +64,7 @@ public class TelefonosController {
     private void initialize() {
         // Consultor: solo lectura
         if (!Permisos.puedeModificar()) {
-          for (Button b : new Button[]{btnNuevo, btnImportar, btnRevertir, btnEditar, btnAsignar, btnFinalizar, btnRenovar, btnEliminar}) {
+            for (Button b : new Button[]{btnNuevo, btnImportar, btnRevertir, btnEditar, btnAsignar, btnFinalizar, btnRenovar, btnEliminar}) {
                 b.setVisible(false);
                 b.setManaged(false);
             }
@@ -80,7 +80,7 @@ public class TelefonosController {
         colImei.setCellValueFactory(c -> new ReadOnlyStringWrapper(v(c.getValue().imei())));
         colCapacidad.setCellValueFactory(c -> new ReadOnlyStringWrapper(
                 c.getValue().capacidadGb() == null ? "—" : c.getValue().capacidadGb() + " GB"));
-                colDesde.setCellValueFactory(c -> new ReadOnlyStringWrapper(
+        colDesde.setCellValueFactory(c -> new ReadOnlyStringWrapper(
                 c.getValue().fechaAsignacion() == null ? "—" : c.getValue().fechaAsignacion().toString()));
         colRenovacion.setCellValueFactory(c -> new ReadOnlyStringWrapper(
                 c.getValue().renovacion() == null ? "—" : c.getValue().renovacion().toString()));
@@ -215,6 +215,7 @@ public class TelefonosController {
               + "Si el archivo tiene algún error no se guarda nada.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Importar teléfonos");
+        estilizar(conf, false);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         btnImportar.setDisable(true);
@@ -244,16 +245,17 @@ public class TelefonosController {
             detalle.setPrefRowCount(12);
             a.getDialogPane().setExpandableContent(detalle);
             a.getDialogPane().setExpanded(true);
+            estilizar(a, false);
             a.showAndWait();
         } else {
             Alert a = new Alert(AlertType.INFORMATION,
                     r.creados() + " teléfono(s) nuevo(s) y " + r.actualizados() + " actualizado(s).");
             a.setHeaderText("Importación terminada");
+            estilizar(a, false);
             a.showAndWait();
         }
     }
-    
-    
+
     // ---------- revertir importación ----------
 
     @FXML
@@ -278,8 +280,7 @@ public class TelefonosController {
         dlg.setTitle("Revertir importación");
         dlg.setHeaderText("Elige la importación a revertir");
         dlg.setContentText("Importación:");
-        dlg.getDialogPane().getStylesheets().add(getClass().getResource(CSS).toExternalForm());
-        dlg.getDialogPane().getStyleClass().add("form-dialog");
+        estilizar(dlg, false);
         Optional<ImportacionTelefonos.LoteImportacion> sel = dlg.showAndWait();
         if (sel.isEmpty()) return;
         ImportacionTelefonos.LoteImportacion lote = sel.get();
@@ -291,9 +292,10 @@ public class TelefonosController {
               + "y los que se actualizaron recuperarán su SIM, proyecto y responsable anteriores.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Revertir importación");
+        estilizar(conf, true);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
-                Task<ImportacionTelefonos.ResultadoReversion> task = new Task<>() {
+        Task<ImportacionTelefonos.ResultadoReversion> task = new Task<>() {
             @Override protected ImportacionTelefonos.ResultadoReversion call() throws Exception {
                 return importador.revertir(lote.id(), false);
             }
@@ -318,6 +320,7 @@ public class TelefonosController {
               + "¿Forzar la reversión de todos modos?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Algunos teléfonos tienen historial de asignación");
+        estilizar(conf, true);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<ImportacionTelefonos.ResultadoReversion> task = new Task<>() {
@@ -339,11 +342,13 @@ public class TelefonosController {
             detalle.setPrefRowCount(8);
             a.getDialogPane().setExpandableContent(detalle);
             a.getDialogPane().setExpanded(true);
+            estilizar(a, false);
             a.showAndWait();
         } else {
             Alert a = new Alert(AlertType.INFORMATION,
                     r.eliminados() + " teléfono(s) eliminado(s) y " + r.restaurados() + " restaurado(s) a su estado anterior.");
             a.setHeaderText("Importación revertida");
+            estilizar(a, false);
             a.showAndWait();
         }
     }
@@ -363,7 +368,7 @@ public class TelefonosController {
         TareasBD.ejecutar(carga);
     }
 
-        /** Diálogo. El combo trae los empleados para elegir rápido, pero también acepta texto libre
+    /** Diálogo. El combo trae los empleados para elegir rápido, pero también acepta texto libre
      *  (gente de otras empresas) sin crear nada en el catálogo de empleados. */
     private void pedirAsignacion(Telefono sel, List<Catalogo> empleados) {
         Dialog<ButtonType> dlg = new Dialog<>();
@@ -374,18 +379,17 @@ public class TelefonosController {
         dlg.getDialogPane().getStyleClass().add("form-dialog");
 
         ComboBox<String> cmbResp = new ComboBox<>(FXCollections.observableArrayList(
-                empleados.stream().map(Catalogo::nombre).toList()));        
+                empleados.stream().map(Catalogo::nombre).toList()));
         cmbResp.setEditable(true);
         cmbResp.setPromptText("Escribe el nombre o elige uno de la empresa");
         cmbResp.setMaxWidth(Double.MAX_VALUE);
-        //Si el telefono trae un responsable importado desde el Excel (texto libre,sin asignacion aún)
-        //se precarga en el campo para no volver a escribirlo. No se agrega a los ítems del combo
-        //así no aparece como sugerencia al asignar otro telefono.
-        if(sel.responsable() != null && !sel.responsable().isBlank()){
+        // Si el teléfono trae un responsable importado desde el Excel (texto libre, sin asignación aún)
+        // se precarga en el campo para no volver a escribirlo. No se agrega a los ítems del combo,
+        // así no aparece como sugerencia al asignar otro teléfono.
+        if (sel.responsable() != null && !sel.responsable().isBlank()) {
             cmbResp.getEditor().setText(sel.responsable());
         }
         DatePicker dpInicio = new DatePicker(LocalDate.now());
-        
         dpInicio.setMaxWidth(Double.MAX_VALUE);
         TextArea txtObs = new TextArea();
         txtObs.setPrefRowCount(3);
@@ -465,6 +469,7 @@ public class TelefonosController {
               + ".\nQuedará sin asignar y el historial se conserva.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Finalizar asignación");
+        estilizar(conf, false);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -478,7 +483,6 @@ public class TelefonosController {
         TareasBD.ejecutar(task);
     }
 
-    
     @FXML
     private void renovar() {
         Telefono sel = tabla.getSelectionModel().getSelectedItem();
@@ -489,6 +493,7 @@ public class TelefonosController {
               + " a partir de hoy.\nLa fecha de renovación se recalculará a 2 años desde hoy.\n\n¿Continuar?",
                 ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Renovar asignación");
+        estilizar(conf, false);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -501,7 +506,7 @@ public class TelefonosController {
         task.setOnFailed(ev -> { cargar(); error("No se pudo renovar la asignación", task.getException()); });
         TareasBD.ejecutar(task);
     }
-    
+
     @FXML
     private void eliminar() {
         Telefono sel = tabla.getSelectionModel().getSelectedItem();
@@ -512,6 +517,7 @@ public class TelefonosController {
         dlg.setHeaderText("Eliminar teléfono " + etiqueta(sel)
                 + "\nDejará de aparecer en el inventario. Su historial se conserva.");
         dlg.setContentText("Motivo:");
+        estilizar(dlg, false);
         Optional<String> motivo = dlg.showAndWait();
         if (motivo.isEmpty()) return;
 
@@ -519,6 +525,7 @@ public class TelefonosController {
                 "¿Eliminar el teléfono " + etiqueta(sel) + " por motivo \"" + motivo.get() + "\"?\n\n"
               + "Esta acción no se puede deshacer desde la aplicación.", ButtonType.YES, ButtonType.NO);
         conf.setHeaderText("Eliminar teléfono");
+        estilizar(conf, true);
         if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
 
         Task<Void> task = new Task<>() {
@@ -537,21 +544,24 @@ public class TelefonosController {
         Platform.runLater(() -> {
             Alert a = new Alert(AlertType.ERROR, detalle);
             a.setHeaderText(mensaje);
+            estilizar(a, false);
             a.showAndWait();
         });
     }
-    
-    /** Estilo de la app para cualquier Dialog/Alert/ChoiceDialog: fondo, botón principal naranja y secundario azul. */
-    private void estilizar(Dialog<?> d) {
-    var pane = d.getDialogPane();
-    pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
-    pane.getStyleClass().add("form-dialog");
-    d.setGraphic(null);                                   // quita el icono azul de "?"
-    for (ButtonType t : pane.getButtonTypes()) {
-        Button b = (Button) pane.lookupButton(t);
-        if (b == null) continue;
-        boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
-        b.getStyleClass().add(secundario ? "btn-secundario" : "btn-primario");
+
+    /** Estilo de la app para cualquier Dialog/Alert/ChoiceDialog: fondo, botón principal naranja
+     *  (o rosa/rojo si peligro=true) y secundario azul. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+        var pane = d.getDialogPane();
+        if (d.getOwner() == null) d.initOwner(tabla.getScene().getWindow());
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);                               // quita el icono azul de "?"
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+        }
     }
-  }
 }

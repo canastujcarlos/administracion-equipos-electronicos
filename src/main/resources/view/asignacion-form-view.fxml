@@ -23,13 +23,13 @@
 
     <VBox spacing="4.0">
         <Label fx:id="lblEquipo" text="Equipo disponible *" styleClass="campo-label" />
-        <ComboBox fx:id="cmbEquipo" maxWidth="Infinity" promptText="Operativos sin responsable" />
+        <ComboBox fx:id="cmbEquipo" maxWidth="Infinity" promptText="Escribe o elige un equipo" />
     </VBox>
 
     <VBox spacing="4.0">
         <Label text="Empleado *" styleClass="campo-label" />
         <HBox spacing="8.0">
-            <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="Selecciona un empleado" />
+            <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="Escribe o elige un empleado" />
             <Button text="+ Nuevo" onAction="#mostrarNuevoEmpleado" styleClass="btn-secundario" />
         </HBox>
     </VBox>

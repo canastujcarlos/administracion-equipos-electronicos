@@ -22,7 +22,7 @@
 
     <VBox spacing="4.0">
         <Label text="Equipo *" styleClass="campo-label" />
-        <ComboBox fx:id="cmbEquipo" maxWidth="Infinity" promptText="Selecciona un equipo" />
+        <ComboBox fx:id="cmbEquipo" editable="true" maxWidth="Infinity" promptText="Escribe o elige un equipo" />
     </VBox>
 
     <HBox spacing="14.0">

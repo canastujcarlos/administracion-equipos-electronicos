@@ -101,6 +101,32 @@ public class TelefonoRepository {
             return lista;
         });
     }
+    
+    
+    /** Cuántos teléfonos (no eliminados) tienen asignado este proyecto, para avisar antes de borrarlo. */
+    public int contarTelefonosPorProyecto(int proyectoId) throws SQLException {
+        return DataBaseConnection.ejecutar(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "SELECT COUNT(*) FROM telefonos WHERE proyecto_id = ? AND eliminado = 0")) {
+                ps.setInt(1, proyectoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    return rs.getInt(1);
+                }
+            }
+        });
+    }
+
+    /** Elimina el proyecto del catálogo. Los teléfonos que lo tenían quedan con proyecto_id = NULL (FK ON DELETE SET NULL). */
+    public void eliminarProyecto(int proyectoId) throws SQLException {
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM proyectos WHERE id = ?")) {
+                ps.setInt(1, proyectoId);
+                if (ps.executeUpdate() == 0)
+                    throw new ReglaNegocioException("El proyecto ya no existe (pudo eliminarlo otro usuario).");
+            }
+        });
+    }
 
     /** Devuelve el id de la marca; si no existe (sin distinguir mayúsculas) la crea. */
     public int obtenerOCrearMarca(String nombre) throws SQLException {
@@ -310,7 +336,6 @@ public class TelefonoRepository {
                 ps.setInt(1, original.id());
                 ps.executeUpdate();
             }
-            reajustarAutoIncrementTelefonos(cn);
         });
     }
     
@@ -546,7 +571,6 @@ public class TelefonoRepository {
             ps.setInt(1, loteId);
             ps.executeUpdate();
         }
-        if (eliminados > 0) reajustarAutoIncrementTelefonos(cn);
         return new ImportacionTelefonos.ResultadoReversion(eliminados, restaurados, List.of());
     }
     
@@ -690,17 +714,6 @@ public class TelefonoRepository {
 
     // ---------- auxiliares ----------
     
-    //Pone el AUTO_INCREMENT de telefonos justo despues del id más alto que quede , para no seguir nulos mas id.
-    private static void reajustarAutoIncrementTelefonos(Connection cn) throws SQLException{
-        long siguiente = 1;
-        try(PreparedStatement ps = cn.prepareStatement("SELECT MAX(id) FROM telefonos");
-              ResultSet rs = ps.executeQuery()){
-            if(rs.next()) siguiente = rs.getLong(1) + 1;// si la tabla queda vacía, MAX(id) es 0 -> siguiente = 1
-        }
-        try(Statement st = cn.createStatement()){
-            st.executeUpdate("ALTER TABLE telefonos AUTO_INCREMENT = " + siguiente);
-          }
-        }
     
         
     private static int insertarProyecto(Connection cn, String nombre) throws SQLException {
