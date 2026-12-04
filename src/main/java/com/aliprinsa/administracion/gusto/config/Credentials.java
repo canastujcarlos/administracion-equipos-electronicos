@@ -10,7 +10,7 @@ import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
  *   GUSTO_DB_PASS   (obligatoria)  contrasena de ese usuario
  *   GUSTO_DB_HOST   (opcional)     por defecto: localhost
  *   GUSTO_DB_PORT   (opcional)     por defecto: 3306
- *   GUSTO_DB_NAME   (opcional)     por defecto: administracion_equipos_electronicos
+ *   GUSTO_DB_NAME   (opcional)    
  *
  * Los nombres URL_DB, USER_DB y PASS_DB se mantienen para no tocar DataBaseConnection.
  *

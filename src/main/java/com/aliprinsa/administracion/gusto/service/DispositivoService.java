@@ -22,9 +22,8 @@ public class DispositivoService {
     private static final int MAX_NOMBRE = 100;          // tipo, marca, sede, ubicación
     private static final int MAX_OBSERVACIONES = 1000;
     private static final int MAX_OBS_ASIGNACION = 255;
-        private static final int MAX_RESPONSABLE = 150;   // asignaciones_dispositivo.responsable_libre es varchar(150)
+    private static final int MAX_RESPONSABLE = 150;     // asignaciones_dispositivo.responsable_libre es varchar(150)
     private static final LocalDate FECHA_MINIMA = LocalDate.of(2000, 1, 1);
-    
 
     private static final Pattern IPV4 = Pattern.compile(
             "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$");
@@ -105,7 +104,7 @@ public class DispositivoService {
                     "Solo se puede eliminar un dispositivo que esté dado de baja y que no haya sido eliminado antes.");
     }
 
-        /** empleadoId != null = empleado de la lista; si no, nombreLibre (persona de otra empresa). */
+    /** empleadoId != null = empleado de la lista; si no, nombreLibre (persona de otra empresa). */
     public void asignar(int dispositivoId, Integer empleadoId, String nombreLibre,
                         LocalDate inicio, String observaciones) throws Exception {
         Permisos.exigirAdmin();
@@ -149,8 +148,6 @@ public class DispositivoService {
         if (d.estadoFuncionalId() <= 0) throw new ReglaNegocioException("Selecciona el estado funcional.");
         if (d.ipAddress() != null && !IPV4.matcher(d.ipAddress()).matches())
             throw new ReglaNegocioException("La dirección IP debe tener el formato 192.168.1.10.");
-        if (d.fechaCompra() != null && d.fechaCompra().isBefore(FECHA_MINIMA))
-            throw new ReglaNegocioException("La fecha de compra no es válida (revisa el año).");
         if (d.observaciones() != null && d.observaciones().length() > MAX_OBSERVACIONES)
             throw new ReglaNegocioException("Las observaciones no pueden pasar de " + MAX_OBSERVACIONES + " caracteres.");
 
@@ -173,7 +170,7 @@ public class DispositivoService {
                 d.ubicacionId(), limpiar(d.ubicacion()), limpiar(d.sede()),
                 d.estadoFisicoId(), d.estadoFisico(),
                 d.estadoFuncionalId(), d.estadoFuncional(),
-                d.requiereAtencion(), d.fechaCompra(), d.garantiaHasta(), limpiar(d.observaciones()),
+                d.requiereAtencion(), limpiar(d.observaciones()),
                 d.responsable(), d.asignacionId(), d.empleadoId());
     }
 

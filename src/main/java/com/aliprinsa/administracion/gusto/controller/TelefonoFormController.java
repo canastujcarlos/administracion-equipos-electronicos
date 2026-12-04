@@ -16,10 +16,17 @@ import main.java.com.aliprinsa.administracion.gusto.repository.TelefonoRepositor
 import main.java.com.aliprinsa.administracion.gusto.service.TelefonoService;
 import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import main.java.com.aliprinsa.administracion.gusto.util.ComboEliminableUtil;
 
 public class TelefonoFormController {
 
     private static final String SIN_CAPACIDAD = "Sin especificar";
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private Label lblTitulo, lblError;
     @FXML private TextField txtNumero, txtSim, txtImei, txtResponsable;
@@ -29,6 +36,7 @@ public class TelefonoFormController {
     private boolean guardado = false;
     private boolean ocupado = false;
     private Telefono editado = null;   // null = alta
+    private final List<Catalogo> proyectosCatalogo = new ArrayList<>();
 
     /** Modo edición. Se llama justo después de cargar el FXML (antes de que lleguen los catálogos). */
     public void setTelefono(Telefono t) {
@@ -70,8 +78,13 @@ public class TelefonoFormController {
         Task<List<Catalogo>> proyectos = new Task<>() {
             @Override protected List<Catalogo> call() throws Exception { return service.proyectos(); }
         };
-        proyectos.setOnSucceeded(ev -> cmbProyecto.setItems(FXCollections.observableArrayList(
-                proyectos.getValue().stream().map(Catalogo::nombre).toList())));
+        proyectos.setOnSucceeded(ev -> {
+            proyectosCatalogo.clear();
+            proyectosCatalogo.addAll(proyectos.getValue());
+            cmbProyecto.setItems(FXCollections.observableArrayList(
+                    proyectos.getValue().stream().map(Catalogo::nombre).toList()));
+            ComboEliminableUtil.aplicar(cmbProyecto, proyectosCatalogo, this::confirmarYEliminarProyecto);
+        });
         proyectos.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(proyectos.getException())));
         TareasBD.ejecutar(proyectos);
     }
@@ -117,9 +130,51 @@ public class TelefonoFormController {
         ((Stage) lblError.getScene().getWindow()).close();
     }
 
-    private static boolean vacio(String s) { return s == null || s.isBlank(); }
+        private static boolean vacio(String s) { return s == null || s.isBlank(); }
 
     private void mostrarError(String msg) {
         Platform.runLater(() -> lblError.setText(msg));
     }
-}
+
+    private void confirmarYEliminarProyecto(Catalogo proyecto, Runnable alExito) {
+        Task<Integer> conteo = new Task<>() {
+            @Override protected Integer call() throws Exception { return service.contarTelefonosPorProyecto(proyecto.id()); }
+        };
+        conteo.setOnSucceeded(ev -> {
+            int cantidad = conteo.getValue();
+            String detalle = cantidad == 0
+                    ? "¿Eliminar \"" + proyecto.nombre() + "\"?"
+                    : "Hay " + cantidad + " teléfono(s) con el proyecto \"" + proyecto.nombre() + "\".\n"
+                      + "Si lo eliminas, esos teléfonos se quedarán sin proyecto asignado (el dato no se pierde, solo la etiqueta).\n\n"
+                      + "¿Eliminar \"" + proyecto.nombre() + "\"?";
+            Alert conf = new Alert(AlertType.CONFIRMATION, detalle, ButtonType.YES, ButtonType.NO);
+            conf.setHeaderText("Eliminar proyecto");
+            estilizar(conf, true);
+            if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+            Task<Void> eliminar = new Task<>() {
+                @Override protected Void call() throws Exception { service.eliminarProyecto(proyecto.id()); return null; }
+            };
+            eliminar.setOnSucceeded(ev2 -> alExito.run());
+            eliminar.setOnFailed(ev2 -> mostrarError(ManejadorErrores.mensajeParaUsuario(eliminar.getException())));
+            TareasBD.ejecutar(eliminar);
+        });
+        conteo.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(conteo.getException())));
+        TareasBD.ejecutar(conteo);
+    }
+
+    /** Mismo estilo que el resto de la app para Dialog/Alert. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+        var pane = d.getDialogPane();
+        if (d.getOwner() == null) d.initOwner(lblError.getScene().getWindow());
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+        }
+    }
+  }

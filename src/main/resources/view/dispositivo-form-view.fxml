@@ -88,13 +88,7 @@
 
             <CheckBox fx:id="chkRequiereAtencion" text="Requiere atención" styleClass="check-atencion" />
 
-            <HBox spacing="12.0">
-                <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                    <Label text="Fecha de compra" styleClass="campo-label" />
-                    <DatePicker fx:id="dpCompra" maxWidth="Infinity" />
-                </VBox>
-               
-            </HBox>
+           
 
             <VBox spacing="4.0">
                 <Label text="Observaciones" styleClass="campo-label" />

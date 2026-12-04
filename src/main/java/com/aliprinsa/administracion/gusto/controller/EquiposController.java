@@ -357,7 +357,8 @@ public class EquiposController {
         List<Equipo> datos = new ArrayList<>(tabla.getItems());
         if (datos.isEmpty()) {
             Alert a = new Alert(AlertType.INFORMATION, "No hay computadoras para exportar.");
-            a.setHeaderText(null);
+            a.setHeaderText("Sin datos");
+            estilizar(a);
             a.showAndWait();
             return;
         }
@@ -380,6 +381,7 @@ public class EquiposController {
         task.setOnSucceeded(ev -> {
             Alert a = new Alert(AlertType.INFORMATION, "Reporte guardado en:\n" + destino.getAbsolutePath());
             a.setHeaderText("Exportación exitosa");
+            estilizar(a);
             a.showAndWait();
         });
         task.setOnFailed(ev -> error("No se pudo generar el Excel", task.getException()));
@@ -432,8 +434,10 @@ public class EquiposController {
 
     /** Estilo de la app para cualquier Dialog/Alert/ChoiceDialog: fondo, botón principal naranja y secundario azul. */
     private void estilizar(Dialog<?> d) {
-        var pane = d.getDialogPane();
-        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+     var pane = d.getDialogPane();
+      if (d.getOwner() == null) d.initOwner(tabla.getScene().getWindow());   // <-- NUEVO
+       pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+
         pane.getStyleClass().add("form-dialog");
         d.setGraphic(null);                                   // quita el icono azul de "?"
         for (ButtonType t : pane.getButtonTypes()) {
@@ -449,6 +453,7 @@ public class EquiposController {
     Platform.runLater(() -> {
         Alert a = new Alert(AlertType.ERROR, detalle);
         a.setHeaderText(mensaje);
+        estilizar(a);
         a.showAndWait();
     });
    }

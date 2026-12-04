@@ -1,6 +1,5 @@
 package main.java.com.aliprinsa.administracion.gusto.controller;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +13,6 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -36,7 +34,6 @@ public class DispositivoFormController {
     @FXML private ComboBox<String> cmbTipo, cmbMarca, cmbSede, cmbUbicacion;
     @FXML private ComboBox<Catalogo> cmbEstadoFisico, cmbEstadoFuncional;
     @FXML private CheckBox chkRequiereAtencion;
-    @FXML private DatePicker dpCompra;
     @FXML private TextArea txtObservaciones;
 
     private final DispositivoService service = new DispositivoService(new DispositivoRepository());
@@ -118,13 +115,12 @@ public class DispositivoFormController {
         seleccionarPorNombre(cmbEstadoFisico, "Bueno");
     }
 
-    private void llenarCampos(Dispositivo d) {
+        private void llenarCampos(Dispositivo d) {
         txtCodigo.setText(d.codigoInventario());
         txtModelo.setText(d.modelo());
         txtSerie.setText(d.numeroSerie());
         txtIp.setText(d.ipAddress());
         chkRequiereAtencion.setSelected(d.requiereAtencion());
-        dpCompra.setValue(d.fechaCompra());
         txtObservaciones.setText(d.observaciones());
 
         fijarTexto(cmbTipo, d.tipo());
@@ -137,7 +133,7 @@ public class DispositivoFormController {
 
     // ---------- guardar ----------
 
-    @FXML
+        @FXML
     private void guardar() {
         if (ocupado) return;
         lblError.setText("");
@@ -155,7 +151,6 @@ public class DispositivoFormController {
         final String ubicacion = textoDe(cmbUbicacion), sede = textoDe(cmbSede);
         final int fisicoId = idDe(cmbEstadoFisico), funcionalId = idDe(cmbEstadoFuncional);
         final boolean atencion = chkRequiereAtencion.isSelected();
-        final LocalDate compra = dpCompra.getValue();
         ocupado = true;
 
         Task<Void> task = new Task<>() {
@@ -166,7 +161,7 @@ public class DispositivoFormController {
                 Catalogo marca = service.crearMarca(marcaTxt);
                 service.guardar(new Dispositivo(id, codigo, tipo.id(), null, marca.id(), null,
                         modelo, serie, ip, null, ubicacion, sede,
-                        fisicoId, null, funcionalId, null, atencion, compra, null, obs,
+                        fisicoId, null, funcionalId, null, atencion, obs,
                         null, null, null));
                 return null;
             }
