@@ -29,10 +29,7 @@ public class AsignacionFormController {
     @FXML private VBox boxFin;
     @FXML private TextArea txtObservaciones;
 
-    // Mini formulario "Nuevo empleado" (sin cuenta de acceso)
-    @FXML private VBox panelNuevoEmpleado;
-    @FXML private TextField txtNuevoNombres, txtNuevoApellidos, txtNuevoCorreo;
-    @FXML private ComboBox<Catalogo> cmbNuevoDepartamento;
+    
 
     private ComboBusqueda<Catalogo> busquedaEquipo, busquedaEmpleado;   // combos con búsqueda al escribir
     private final AsignacionService service = new AsignacionService(new AsignacionRepository());
@@ -78,15 +75,14 @@ public class AsignacionFormController {
         busquedaEquipo = new ComboBusqueda<>(cmbEquipo);
         busquedaEmpleado = new ComboBusqueda<>(cmbEmpleado);
 
-        Task<List<List<Catalogo>>> task = new Task<>() {
+                Task<List<List<Catalogo>>> task = new Task<>() {
             @Override protected List<List<Catalogo>> call() throws Exception {
-                return List.of(service.equiposDisponibles(), service.empleadosActivos(), service.departamentos());
+                return List.of(service.equiposDisponibles(), service.empleadosActivos());
             }
         };
         task.setOnSucceeded(ev -> {
             busquedaEquipo.setElementos(task.getValue().get(0));
             busquedaEmpleado.setElementos(task.getValue().get(1));
-            cmbNuevoDepartamento.setItems(FXCollections.observableArrayList(task.getValue().get(2)));
             if (editada != null) {
                 prepararEdicion();
             } else if (task.getValue().get(0).isEmpty()) {
@@ -101,10 +97,7 @@ public class AsignacionFormController {
     private void guardar() {
         if (ocupado) return;
         
-    if (panelNuevoEmpleado.isVisible()) {
-    mostrarError("Termina o cancela el nuevo empleado antes de guardar la asignación.");
-    return;
-    }
+    
         
         lblError.setText("");
 
@@ -138,65 +131,7 @@ public class AsignacionFormController {
         ((Stage) lblError.getScene().getWindow()).close();
     }
 
-    // ---------- Nuevo empleado (sin cuenta de acceso) ----------
-
-    @FXML
-    private void mostrarNuevoEmpleado() {
-        lblError.setText("");
-        mostrarPanel(true);
-        txtNuevoNombres.requestFocus();
-    }
-
-    @FXML
-    private void cancelarNuevoEmpleado() {
-        limpiarNuevoEmpleado();
-        mostrarPanel(false);
-    }
-
-    @FXML
-    private void crearEmpleado() {
-        if (ocupado) return;
-        lblError.setText("");
-
-        String nombres = txtNuevoNombres.getText();
-        String apellidos = txtNuevoApellidos.getText();
-        String correo = txtNuevoCorreo.getText();
-        int departamentoId = idDe(cmbNuevoDepartamento);
-        ocupado = true;
-
-        Task<Catalogo> task = new Task<>() {
-            @Override protected Catalogo call() throws Exception {
-                return service.crearEmpleado(nombres, apellidos, correo, departamentoId);
-            }
-        };
-        task.setOnSucceeded(ev -> {
-            ocupado = false;
-            Catalogo nuevo = task.getValue();
-            busquedaEmpleado.agregar(nuevo);
-            busquedaEmpleado.seleccionar(c -> c.id() == nuevo.id());   // queda seleccionado para asignar
-            limpiarNuevoEmpleado();
-            mostrarPanel(false);
-        });
-        task.setOnFailed(ev -> {
-            ocupado = false;
-            mostrarError(mensajeDe(task.getException()));
-        });
-        TareasBD.ejecutar(task);
-    }
-
-    private void mostrarPanel(boolean visible) {
-        panelNuevoEmpleado.setVisible(visible);
-        panelNuevoEmpleado.setManaged(visible);
-        // La ventana no crece sola: se reajusta a su contenido
-        Platform.runLater(() -> ((Stage) lblError.getScene().getWindow()).sizeToScene());
-    }
-
-    private void limpiarNuevoEmpleado() {
-        txtNuevoNombres.clear();
-        txtNuevoApellidos.clear();
-        txtNuevoCorreo.clear();
-        cmbNuevoDepartamento.setValue(null);
-    }
+    
 
     // ---------- Utilidades ----------
 

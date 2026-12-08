@@ -32,6 +32,8 @@ public class MantenimientoFormController {
 
     private final MantenimientoService service = new MantenimientoService(new MantenimientoRepository());
     private ComboBusqueda<Catalogo> busquedaEquipo;   // combo de equipo con búsqueda al escribir
+    private final List<String> sugerencias = new ArrayList<>();   // lista completa de "Realizado por"
+    private boolean filtrando = false;                            // evita recursión al filtrar
     private Mantenimiento editado;      // null = alta
     private boolean guardado = false;
     private boolean ocupado = false;   // evita doble clic: no hay UNIQUE que frene un mantenimiento duplicado
@@ -48,6 +50,7 @@ public class MantenimientoFormController {
         cmbTipo.getSelectionModel().selectFirst();
         dpFecha.setValue(LocalDate.now());
         cmbEmpleado.setEditable(true);
+        cmbEmpleado.getEditor().textProperty().addListener((obs, ant, txt) -> filtrarSugerencias(txt));
         busquedaEquipo = new ComboBusqueda<>(cmbEquipo);
     }
 
@@ -76,7 +79,10 @@ public class MantenimientoFormController {
                 equipos.add(0, new Catalogo(editado.equipoId(), editado.codigoEquipo() + " · " + editado.equipo()));
             }
             busquedaEquipo.setElementos(equipos);
-            cmbEmpleado.setItems(FXCollections.observableArrayList(d.sugerencias()));
+
+            sugerencias.clear();
+            sugerencias.addAll(d.sugerencias());
+            cmbEmpleado.setItems(FXCollections.observableArrayList(sugerencias));
 
             List<Catalogo> estados = new ArrayList<>();
             estados.add(new Catalogo(0, "Sin cambios"));
@@ -101,6 +107,27 @@ public class MantenimientoFormController {
         dpFecha.setValue(m.fecha());
         cmbEmpleado.setValue(m.realizadoPor());
         txtDescripcion.setText(m.descripcion());
+    }
+
+    /** Filtra las sugerencias mientras el usuario escribe; el texto libre sigue permitido. */
+    private void filtrarSugerencias(String txt) {
+        // ignora cambios hechos por código (setValue al cargar) y evita recursión
+        if (filtrando || !cmbEmpleado.getEditor().isFocused()) return;
+        if (txt != null && sugerencias.contains(txt)) { cmbEmpleado.hide(); return; }   // acaba de elegir uno
+
+        filtrando = true;
+        try {
+            String f = txt == null ? "" : txt.trim().toLowerCase();
+            List<String> coincidencias = sugerencias.stream()
+                    .filter(s -> s.toLowerCase().contains(f)).toList();
+            String texto = cmbEmpleado.getEditor().getText();
+            cmbEmpleado.setItems(FXCollections.observableArrayList(coincidencias));
+            cmbEmpleado.getEditor().setText(texto);
+            cmbEmpleado.getEditor().end();
+            if (!f.isEmpty() && !coincidencias.isEmpty()) cmbEmpleado.show(); else cmbEmpleado.hide();
+        } finally {
+            filtrando = false;
+        }
     }
 
     @FXML

@@ -28,27 +28,10 @@
 
     <VBox spacing="4.0">
         <Label text="Empleado *" styleClass="campo-label" />
-        <HBox spacing="8.0">
-            <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="Escribe o elige un empleado" />
-            <Button text="+ Nuevo empleado" onAction="#mostrarNuevoEmpleado" styleClass="btn-secundario" />
-        </HBox>
+        <ComboBox fx:id="cmbEmpleado" maxWidth="Infinity" promptText="Escribe o elige un empleado" />
     </VBox>
 
-    <VBox fx:id="panelNuevoEmpleado" spacing="8.0" visible="false" managed="false">
-        <Label text="Nuevo empleado (solo se registra; no podrá iniciar sesión)" styleClass="campo-label" />
-        <HBox spacing="8.0">
-            <TextField fx:id="txtNuevoNombres" promptText="Nombres *" HBox.hgrow="ALWAYS" />
-            <TextField fx:id="txtNuevoApellidos" promptText="Apellidos *" HBox.hgrow="ALWAYS" />
-        </HBox>
-        <HBox spacing="8.0">
-            <ComboBox fx:id="cmbNuevoDepartamento" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="Departamento *" />
-            <TextField fx:id="txtNuevoCorreo" promptText="Correo (opcional)" HBox.hgrow="ALWAYS" />
-        </HBox>
-        <HBox spacing="8.0" alignment="CENTER_RIGHT">
-            <Button text="Cancelar" onAction="#cancelarNuevoEmpleado" styleClass="btn-secundario" />
-            <Button text="Crear empleado" onAction="#crearEmpleado" styleClass="btn-primario" />
-        </HBox>
-    </VBox>
+    
 
     <VBox spacing="4.0">
         <Label text="Fecha de inicio *" styleClass="campo-label" />

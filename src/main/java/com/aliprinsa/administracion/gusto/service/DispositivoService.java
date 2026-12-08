@@ -103,6 +103,13 @@ public class DispositivoService {
             throw new ReglaNegocioException(
                     "Solo se puede eliminar un dispositivo que esté dado de baja y que no haya sido eliminado antes.");
     }
+    
+    public void eliminarSede(int sedeId) throws Exception{
+        Permisos.exigirAdmin();
+        if(sedeId <= 0) throw new ReglaNegocioException("Selecciona la sede que quieres eliminar");
+        if(!repository.eliminarSede(sedeId))
+           throw new ReglaNegocioException("Esa sede ya no existe. Actualiza la lista");
+    }
 
     /** empleadoId != null = empleado de la lista; si no, nombreLibre (persona de otra empresa). */
     public void asignar(int dispositivoId, Integer empleadoId, String nombreLibre,

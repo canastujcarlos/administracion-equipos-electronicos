@@ -17,16 +17,21 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+import javafx.scene.control.Button;
+import javafx.scene.control.Dialog;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.Dispositivo;
 import main.java.com.aliprinsa.administracion.gusto.repository.DispositivoRepository;
 import main.java.com.aliprinsa.administracion.gusto.service.DispositivoService;
 import main.java.com.aliprinsa.administracion.gusto.util.EstadosFuncionales;
+import main.java.com.aliprinsa.administracion.gusto.util.ComboEliminableUtil;
 import main.java.com.aliprinsa.administracion.gusto.util.ManejadorErrores;
 import main.java.com.aliprinsa.administracion.gusto.util.ReglaNegocioException;
 import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 
 public class DispositivoFormController {
+
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private Label lblTitulo, lblError;
     @FXML private TextField txtCodigo, txtModelo, txtSerie, txtIp;
@@ -38,6 +43,7 @@ public class DispositivoFormController {
 
     private final DispositivoService service = new DispositivoService(new DispositivoRepository());
     private final Map<String, Integer> sedeIds = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private final List<Catalogo> sedesCatalogo = new ArrayList<>();
     private Dispositivo editado;          // null = alta
     private Integer sedeSolicitada;       // sede cuyas ubicaciones se están mostrando (evita respuestas tardías)
     private boolean guardado = false;
@@ -72,8 +78,11 @@ public class DispositivoFormController {
             ponerItems(cmbMarca, nombres(c.get(1)));
 
             sedeIds.clear();
+            sedesCatalogo.clear();
+            sedesCatalogo.addAll(c.get(2));
             for (Catalogo s : c.get(2)) sedeIds.put(s.nombre(), s.id());
             ponerItems(cmbSede, nombres(c.get(2)));
+            ComboEliminableUtil.aplicar(cmbSede, sedesCatalogo, this::confirmarYEliminarSede);
 
             cmbEstadoFisico.setItems(FXCollections.observableArrayList(c.get(3)));
             // La BAJA y la RECUPERACIÓN se hacen con sus botones en la lista. Aquí no se ofrece
@@ -191,6 +200,24 @@ public class DispositivoFormController {
         return a.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
     }
 
+    private void confirmarYEliminarSede(Catalogo sede, Runnable alExito) {
+        Alert conf = new Alert(Alert.AlertType.CONFIRMATION,
+                "¿Eliminar la sede «" + sede.nombre() + "»?", ButtonType.YES, ButtonType.NO);
+        conf.setHeaderText("Eliminar sede");
+        estilizar(conf, true);
+        if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+        Task<Void> eliminar = new Task<>() {
+            @Override protected Void call() throws Exception { service.eliminarSede(sede.id()); return null; }
+        };
+        eliminar.setOnSucceeded(ev -> {
+            sedeIds.remove(sede.nombre());   // evita que quede apuntando a un id ya borrado
+            alExito.run();
+        });
+        eliminar.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(eliminar.getException())));
+        TareasBD.ejecutar(eliminar);
+    }
+
     private static boolean existe(ComboBox<String> cmb, String texto) {
         return cmb.getItems().stream().anyMatch(x -> x.equalsIgnoreCase(texto));
     }
@@ -235,5 +262,20 @@ public class DispositivoFormController {
 
     private void mostrarError(String msg) {
         Platform.runLater(() -> lblError.setText(msg));
+    }
+
+    /** Mismo estilo que el resto de la app para Dialog/Alert. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+        var pane = d.getDialogPane();
+        if (d.getOwner() == null) d.initOwner(lblError.getScene().getWindow());
+        pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+        pane.getStyleClass().add("form-dialog");
+        d.setGraphic(null);
+        for (ButtonType t : pane.getButtonTypes()) {
+            Button b = (Button) pane.lookupButton(t);
+            if (b == null) continue;
+            boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+            b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+        }
     }
 }

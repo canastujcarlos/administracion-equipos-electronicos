@@ -311,6 +311,24 @@ public class DispositivoRepository {
         });
         return aplicada[0];
     }
+    
+    /*
+    este metodo borra una sede del catalogo. La FK de ubicaciones (restrict )
+    impide borrarla si tiene ubicaciones; eso se traduce abajo.
+    */
+    public boolean eliminarSede(int sedeId) throws SQLException {
+        try {
+            return DataBaseConnection.ejecutar(cn -> {
+                try (PreparedStatement ps = cn.prepareStatement("DELETE FROM sedes WHERE id = ?")) {
+                    ps.setInt(1, sedeId);
+                    return ps.executeUpdate() > 0;
+                }
+            });
+        } catch (SQLException e) {
+            traducir(e);
+            return false;   // nunca se alcanza: traducir() siempre lanza
+        }
+    }
 
     // ---------- asignaciones ----------
 
@@ -495,6 +513,8 @@ public class DispositivoRepository {
     /** Convierte los errores de restricciones de la BD en mensajes para el usuario; el resto se relanza. */
     private static void traducir(SQLException e) throws SQLException {
         String m = e.getMessage() == null ? "" : e.getMessage();
+        if (e.getErrorCode() == 1451)
+            throw new ReglaNegocioException("No se puede eliminar: hay una o más ubicaciones registradas en esta sede. Elimínalas de primero.");
         if (e.getErrorCode() == 1062 && m.contains("uq_dispositivos_codigo"))
             throw new ReglaNegocioException("Ya existe un dispositivo con ese código de inventario (puede estar eliminado).");
         if (e.getErrorCode() == 1062 && m.contains("uq_dispositivos_serie"))

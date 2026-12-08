@@ -134,6 +134,99 @@ public class EquipoRepository {
             return lista;
         });
     }
+    
+    //catalogo editables : marca,sede,ubicacion
+    /** Devuelve la marca (sin distinguir mayúsculas, según el collation de la BD); si no existe, la crea. */
+    public Catalogo obtenerOCrearMarca(String nombre) throws SQLException {
+        final int[] id = {0};
+        final String[] nombreReal = {nombre};
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "SELECT id, nombre FROM marcas WHERE nombre = ? FOR UPDATE")) {
+                ps.setString(1, nombre);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) { id[0] = rs.getInt(1); nombreReal[0] = rs.getString(2); return; }
+                }
+            }
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "INSERT INTO marcas (nombre) VALUES (?)", Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, nombre);
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("No se obtuvo el id de la marca creada.");
+                    id[0] = keys.getInt(1);
+                }
+            }
+        });
+        return new Catalogo(id[0], nombreReal[0]);
+    }
+    
+     /** Cuenta TODAS las filas de equipos (incluidas las eliminadas lógicamente: siguen apuntando a la marca por FK). */
+    public int contarEquiposPorMarca(int marcaId) throws SQLException {
+        return contar("SELECT COUNT(*) FROM equipos WHERE marca_id = ?", marcaId);
+    }
+
+    public int contarEquiposPorSede(int sedeId) throws SQLException {
+        return contar("SELECT COUNT(*) FROM equipos eq JOIN ubicaciones ub ON ub.id = eq.ubicacion_id "
+                    + "WHERE ub.sede_id = ?", sedeId);
+    }
+
+    public int contarEquiposPorUbicacion(int ubicacionId) throws SQLException {
+        return contar("SELECT COUNT(*) FROM equipos WHERE ubicacion_id = ?", ubicacionId);
+    }
+
+    public void eliminarMarca(int marcaId) throws SQLException {
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM marcas WHERE id = ?")) {
+                ps.setInt(1, marcaId);
+                if (ps.executeUpdate() == 0)
+                    throw new ReglaNegocioException("La marca ya no existe (pudo eliminarla otro usuario).");
+            }
+        });
+    }
+
+    /** Borra la sede y sus ubicaciones. El service/controller ya bloquean si algún equipo las usa. */
+    public void eliminarSede(int sedeId) throws SQLException {
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM ubicaciones WHERE sede_id = ?")) {
+                ps.setInt(1, sedeId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM sedes WHERE id = ?")) {
+                ps.setInt(1, sedeId);
+                if (ps.executeUpdate() == 0)
+                    throw new ReglaNegocioException("La sede ya no existe (pudo eliminarla otro usuario).");
+            }
+        });
+    }
+
+    /** Los equipos que la usaban quedan con ubicacion_id = NULL (solo se pierde la etiqueta). */
+    public void eliminarUbicacion(int ubicacionId) throws SQLException {
+        DataBaseConnection.transaccionSinResultado(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(
+                    "UPDATE equipos SET ubicacion_id = NULL WHERE ubicacion_id = ?")) {
+                ps.setInt(1, ubicacionId);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = cn.prepareStatement("DELETE FROM ubicaciones WHERE id = ?")) {
+                ps.setInt(1, ubicacionId);
+                if (ps.executeUpdate() == 0)
+                    throw new ReglaNegocioException("La ubicación ya no existe (pudo eliminarla otro usuario).");
+            }
+        });
+    }
+
+    private int contar(String sql, int id) throws SQLException {
+        return DataBaseConnection.ejecutar(cn -> {
+            try (PreparedStatement ps = cn.prepareStatement(sql)) {
+                ps.setInt(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    return rs.getInt(1);
+                }
+            }
+        });
+    }
 
     /** Duplicados de codigo_inventario, numero_serie o mac_address (excluye al propio equipo al editar). */
     public boolean existe(String campo, String valor, Integer excluirId) throws SQLException {
@@ -492,4 +585,4 @@ public class EquipoRepository {
     private static void setIntNullable(PreparedStatement ps, int idx, Integer v) throws SQLException {
         if (v == null) ps.setNull(idx, Types.INTEGER); else ps.setInt(idx, v);
     }
-}
+  }
