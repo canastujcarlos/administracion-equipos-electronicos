@@ -75,6 +75,53 @@ public class EquipoService {
     public List<Catalogo> estadosFuncionales() throws Exception { return repository.catalogo("estados_funcionales"); }
     public List<Catalogo> sistemasOperativos() throws Exception { return repository.catalogo("sistemas_operativos"); }
 
+        // ---------- Catálogos editables: marca, sede, ubicación ----------
+
+    @FunctionalInterface
+    private interface Accion { void ejecutar() throws Exception; }
+
+    /** Devuelve la marca existente (sin distinguir mayúsculas) o la crea. */
+    public Catalogo crearMarca(String nombre) throws Exception {
+        Permisos.exigirAdmin();
+        String n = limpiar(nombre);
+        if (n == null) throw new ReglaNegocioException("Selecciona la marca.");
+        largo(n, MAX_NOMBRE, "La marca");
+        return repository.obtenerOCrearMarca(n);
+    }
+
+    public int contarEquiposPorMarca(int marcaId) throws Exception {
+        return repository.contarEquiposPorMarca(marcaId);
+    }
+    public int contarEquiposPorSede(int sedeId) throws Exception {
+        return repository.contarEquiposPorSede(sedeId);
+    }
+    public int contarEquiposPorUbicacion(int ubicacionId) throws Exception {
+        return repository.contarEquiposPorUbicacion(ubicacionId);
+    }
+
+    public void eliminarMarca(int marcaId) throws Exception {
+        eliminarCatalogo("la marca", () -> repository.eliminarMarca(marcaId));
+    }
+    public void eliminarSede(int sedeId) throws Exception {
+        eliminarCatalogo("la sede", () -> repository.eliminarSede(sedeId));
+    }
+    public void eliminarUbicacion(int ubicacionId) throws Exception {
+        eliminarCatalogo("la ubicación", () -> repository.eliminarUbicacion(ubicacionId));
+    }
+
+    /** Si la BD rechaza el borrado por una clave foránea (1451), se traduce a un mensaje claro. */
+    private void eliminarCatalogo(String que, Accion accion) throws Exception {
+        Permisos.exigirAdmin();
+        try {
+            accion.ejecutar();
+        } catch (SQLIntegrityConstraintViolationException ex) {
+            if (ex.getErrorCode() == 1451)
+                throw new ReglaNegocioException("No se puede eliminar " + que
+                        + ": todavía está en uso en otra parte del sistema.");
+            throw ex;
+        }
+    }
+    
     /**
      * Crea (id == null) o actualiza un equipo. Lanza ReglaNegocioException con un
      * mensaje listo para mostrar al usuario si algo no cumple las reglas.

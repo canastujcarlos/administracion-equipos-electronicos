@@ -22,6 +22,10 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
+import java.util.concurrent.Callable;
+import javafx.scene.control.Button;
+import javafx.scene.control.Dialog;
+import main.java.com.aliprinsa.administracion.gusto.util.ComboEliminableUtil;
 import main.java.com.aliprinsa.administracion.gusto.model.Catalogo;
 import main.java.com.aliprinsa.administracion.gusto.model.DatosComputo;
 import main.java.com.aliprinsa.administracion.gusto.model.Equipo;
@@ -34,18 +38,26 @@ import main.java.com.aliprinsa.administracion.gusto.util.TareasBD;
 import main.java.com.aliprinsa.administracion.gusto.util.TiposEquipo;
 
 public class EquipoFormController {
+   
+    private static final String CSS = "/main/resources/css/equipos-view.css";
 
     @FXML private Label lblTitulo, lblError, lblLevantadoPor;
 
     // Identificacion y red
     @FXML private TextField txtCodigo, txtModelo, txtSerie, txtHostname, txtMac, txtIp;
-    @FXML private ComboBox<Catalogo> cmbTipo, cmbMarca;
+    private final List<Catalogo> marcasCatalogo = new ArrayList<>();
+    private final List<Catalogo> sedesCatalogo = new ArrayList<>();
+    private final List<Catalogo> ubicacionesCatalogo = new ArrayList<>();
 
     // Ubicacion y estado (sede y ubicacion son combos EDITABLES: se elige o se escribe)
     @FXML private ComboBox<String> cmbSede, cmbUbicacion;
     @FXML private ComboBox<Catalogo> cmbEstadoFisico, cmbEstadoFuncional;
     @FXML private CheckBox chkRequiereAtencion;
 
+    @FXML private ComboBox<Catalogo> cmbTipo;
+    @FXML private ComboBox<String> cmbMarca;   // ahora editable, como en Teléfonos.
+    
+    
     // Fechas
     @FXML private DatePicker dpLevantamiento;
 
@@ -69,28 +81,32 @@ public class EquipoFormController {
 
     @FXML
     private void initialize() {
-        cmbTipoDisco.setItems(FXCollections.observableArrayList(EquipoService.TIPOS_DISCO));
-        configurarCapacidad(cmbRam, EquipoService.OPCIONES_RAM_GB, false);
-        configurarCapacidad(cmbCapacidadDisco, EquipoService.OPCIONES_DISCO_GB, true);
+    cmbTipoDisco.setItems(FXCollections.observableArrayList(EquipoService.TIPOS_DISCO));
+    configurarCapacidad(cmbRam, EquipoService.OPCIONES_RAM_GB, false);
+    configurarCapacidad(cmbCapacidadDisco, EquipoService.OPCIONES_DISCO_GB, true);
 
-        cmbDominio.setEditable(true);
-        cmbDominio.setItems(FXCollections.observableArrayList(EquipoService.DOMINIOS));
+    cmbDominio.setEditable(true);
+    cmbDominio.setItems(FXCollections.observableArrayList(EquipoService.DOMINIOS));
 
-        // El bloque de computo solo aparece (y ocupa espacio) para equipos tipo PC
-        boxComputo.managedProperty().bind(boxComputo.visibleProperty());
-        boxComputo.setVisible(false);
-        cmbTipo.getSelectionModel().selectedItemProperty().addListener((obs, ant, tipo) ->
-                boxComputo.setVisible(tipo != null && TiposEquipo.requiereComputo(tipo.nombre())));
+    boxComputo.managedProperty().bind(boxComputo.visibleProperty());
+    boxComputo.setVisible(false);
+    cmbTipo.getSelectionModel().selectedItemProperty().addListener((obs, ant, tipo) ->
+            boxComputo.setVisible(tipo != null && TiposEquipo.requiereComputo(tipo.nombre())));
 
-        // Sede y ubicacion: se puede elegir de la lista o escribir una nueva
-        cmbSede.setEditable(true);
-        cmbSede.setPromptText("Elige o escribe la sede");
-        cmbUbicacion.setEditable(true);
-        cmbUbicacion.setPromptText("Elige o escribe la ubicación");
+    cmbMarca.setEditable(true);
+    cmbMarca.setPromptText("Elige una o escribe una nueva");
+    cmbSede.setEditable(true);
+    cmbSede.setPromptText("Elige o escribe la sede");
+    cmbUbicacion.setEditable(true);
+    cmbUbicacion.setPromptText("Elige o escribe la ubicación");
 
-        // Al escribir/elegir una sede existente se sugieren sus ubicaciones
-        cmbSede.getEditor().textProperty().addListener((obs, ant, txt) -> sedeCambio(txt));
-    }
+    cmbSede.getEditor().textProperty().addListener((obs, ant, txt) -> sedeCambio(txt));
+
+    // "✕" para eliminar del catálogo (las listas son campos, así que se aplica una sola vez)
+    ComboEliminableUtil.aplicar(cmbMarca, marcasCatalogo, this::eliminarMarca);
+    ComboEliminableUtil.aplicar(cmbSede, sedesCatalogo, this::eliminarSede);
+    ComboEliminableUtil.aplicar(cmbUbicacion, ubicacionesCatalogo, this::eliminarUbicacion);
+}
 
     /** Llamar justo despues de cargar el FXML. null = nuevo equipo. */
     public void setEquipo(Equipo e) {
@@ -110,68 +126,70 @@ public class EquipoFormController {
     // ---------- Carga de catalogos ----------
 
     private void cargarCatalogos() {
-        Task<List<List<Catalogo>>> task = new Task<>() {
-            @Override protected List<List<Catalogo>> call() throws Exception {
-                return List.of(service.tipos(), service.marcas(), service.sedes(),
-                               service.estadosFisicos(), service.estadosFuncionales(),
-                               service.sistemasOperativos());
-            }
-        };
-        task.setOnSucceeded(ev -> {
-            List<List<Catalogo>> c = task.getValue();
-            cmbTipo.setItems(FXCollections.observableArrayList(c.get(0)));
-            cmbMarca.setItems(FXCollections.observableArrayList(c.get(1)));
+    Task<List<List<Catalogo>>> task = new Task<>() {
+        @Override protected List<List<Catalogo>> call() throws Exception {
+            return List.of(service.tipos(), service.marcas(), service.sedes(),
+                           service.estadosFisicos(), service.estadosFuncionales(),
+                           service.sistemasOperativos());
+        }
+    };
+    task.setOnSucceeded(ev -> {
+        List<List<Catalogo>> c = task.getValue();
+        cmbTipo.setItems(FXCollections.observableArrayList(c.get(0)));
 
-            sedeIds.clear();
-            List<String> nombresSedes = new ArrayList<>();
-            for (Catalogo s : c.get(2)) {
-                sedeIds.put(s.nombre(), s.id());
-                nombresSedes.add(s.nombre());
-            }
-            ponerItems(cmbSede, nombresSedes);
+        marcasCatalogo.clear();
+        marcasCatalogo.addAll(c.get(1));
+        ponerItems(cmbMarca, nombres(marcasCatalogo));
 
-            cmbEstadoFisico.setItems(FXCollections.observableArrayList(c.get(3)));
-            // La BAJA y la RECUPERACION se hacen con sus botones en la lista de equipos (cierran y
-            // reabren la asignacion). Aqui no se ofrece "Fuera de servicio"; si el equipo YA esta de
-            // baja se muestra bloqueado, para poder editar sus demas datos sin sacarlo de baja.
-            boolean enBaja = equipoEditado != null && esBaja(equipoEditado.estadoFuncional());
-            List<Catalogo> estados = enBaja ? c.get(4)
-                    : c.get(4).stream().filter(x -> !esBaja(x.nombre())).toList();
-            cmbEstadoFuncional.setItems(FXCollections.observableArrayList(estados));
-            cmbEstadoFuncional.setDisable(enBaja);
-            cmbSo.setItems(conOpcion("— Sin definir —", c.get(5)));
+        sedeIds.clear();
+        sedesCatalogo.clear();
+        sedesCatalogo.addAll(c.get(2));
+        for (Catalogo s : sedesCatalogo) sedeIds.put(s.nombre(), s.id());
+        ponerItems(cmbSede, nombres(sedesCatalogo));
 
-            if (equipoEditado != null) llenarCampos(equipoEditado);
-            else valoresPorDefecto();
-        });
-        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
-        TareasBD.ejecutar(task);
-    }
+        cmbEstadoFisico.setItems(FXCollections.observableArrayList(c.get(3)));
+        boolean enBaja = equipoEditado != null && esBaja(equipoEditado.estadoFuncional());
+        List<Catalogo> estados = enBaja ? c.get(4)
+                : c.get(4).stream().filter(x -> !esBaja(x.nombre())).toList();
+        cmbEstadoFuncional.setItems(FXCollections.observableArrayList(estados));
+        cmbEstadoFuncional.setDisable(enBaja);
+        cmbSo.setItems(conOpcion("— Sin definir —", c.get(5)));
+
+        if (equipoEditado != null) llenarCampos(equipoEditado);
+        else valoresPorDefecto();
+    });
+    task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+    TareasBD.ejecutar(task);
+}
 
     /** Se llama cada vez que cambia el texto de la sede. Solo consulta si coincide con una sede existente. */
     private void sedeCambio(String texto) {
-        Integer id = texto == null ? null : sedeIds.get(texto.trim());
-        if (Objects.equals(id, sedeSolicitada)) return;
-        sedeSolicitada = id;
-        if (id == null) ponerItems(cmbUbicacion, List.of());
-        else cargarUbicaciones(id);
+    Integer id = texto == null ? null : sedeIds.get(texto.trim());
+    if (Objects.equals(id, sedeSolicitada)) return;
+    sedeSolicitada = id;
+    if (id == null) {
+        ubicacionesCatalogo.clear();
+        ponerItems(cmbUbicacion, List.of());
+    } else {
+        cargarUbicaciones(id);
     }
+}
 
-    private void cargarUbicaciones(int sedeId) {
-        Task<List<Catalogo>> task = new Task<>() {
-            @Override protected List<Catalogo> call() throws Exception {
-                return service.ubicacionesPorSede(sedeId);
-            }
-        };
-        task.setOnSucceeded(ev -> {
-            if (!Objects.equals(sedeSolicitada, sedeId)) return;   // el usuario ya cambio de sede
-            List<String> nombres = new ArrayList<>();
-            for (Catalogo u : task.getValue()) nombres.add(u.nombre());
-            ponerItems(cmbUbicacion, nombres);
-        });
-        task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
-        TareasBD.ejecutar(task);
-    }
+private void cargarUbicaciones(int sedeId) {
+    Task<List<Catalogo>> task = new Task<>() {
+        @Override protected List<Catalogo> call() throws Exception {
+            return service.ubicacionesPorSede(sedeId);
+        }
+    };
+    task.setOnSucceeded(ev -> {
+        if (!Objects.equals(sedeSolicitada, sedeId)) return;
+        ubicacionesCatalogo.clear();
+        ubicacionesCatalogo.addAll(task.getValue());
+        ponerItems(cmbUbicacion, nombres(ubicacionesCatalogo));
+    });
+    task.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException())));
+    TareasBD.ejecutar(task);
+}
 
     private void valoresPorDefecto() {
         // Se elige por NOMBRE porque los catalogos llegan ordenados alfabeticamente
@@ -195,7 +213,7 @@ public class EquipoFormController {
         txtObservaciones.setText(e.observaciones());
 
         seleccionar(cmbTipo, e.tipoId());
-        seleccionar(cmbMarca, e.marcaId());
+        fijarTexto(cmbMarca, e.marca());   // si tu accesor se llama distinto, ajusta el nombre       
         seleccionar(cmbEstadoFisico, e.estadoFisicoId());
         seleccionar(cmbEstadoFuncional, e.estadoFuncionalId());
 
@@ -222,71 +240,86 @@ public class EquipoFormController {
 
     @FXML
     private void guardar() {
-        if (ocupado) return;
-        lblError.setText("");
+    if (ocupado) return;
+    lblError.setText("");
 
-        final DatosComputo computo;
-        try {
-            computo = boxComputo.isVisible() ? leerComputo() : null;   // no es PC -> sin datos de computo
-        } catch (IllegalArgumentException ex) {
-            mostrarError(ex.getMessage());
-            return;
+    final DatosComputo computo;
+    try {
+        computo = boxComputo.isVisible() ? leerComputo() : null;
+    } catch (IllegalArgumentException ex) {
+        mostrarError(ex.getMessage());
+        return;
+    }
+
+    if (equipoEditado != null && equipoEditado.computo() != null && computo == null) {
+        Alert conf = new Alert(Alert.AlertType.CONFIRMATION,
+                "Esta computadora tiene datos de cómputo (CPU, RAM, disco, sistema operativo...) y al guardar "
+              + "se borrarán.\n\n¿Continuar?", ButtonType.YES, ButtonType.NO);
+        conf.setHeaderText("Se borrarán los datos de cómputo");
+        if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+    }
+
+    final String marca = textoDe(cmbMarca);
+    final String usernameActual = SesionActual.getUsername();
+    ocupado = true;
+
+    // 1) devuelve la marca existente o la crea (0 = vacía; el service valida que sea obligatoria)
+    Task<Integer> marcaTask = new Task<>() {
+        @Override protected Integer call() throws Exception {
+            return marca == null ? 0 : service.crearMarca(marca).id();
         }
+    };
+    marcaTask.setOnSucceeded(ev -> {
+        Equipo e = construirEquipo(marcaTask.getValue(), computo);
 
-        Equipo e = new Equipo(
-                equipoEditado == null ? null : equipoEditado.id(),
-                txtCodigo.getText(),
-                idDe(cmbTipo), null,
-                idDe(cmbMarca), null,
-                txtModelo.getText(),
-                txtSerie.getText(),
-                txtHostname.getText(),
-                txtMac.getText(),
-                txtIp.getText(),
-                null, textoDe(cmbUbicacion),            // ubicacionId, ubicacion (texto)
-                textoDe(cmbSede),                       // sede (texto): el repository busca o crea ambas
-                idDe(cmbEstadoFisico), null,
-                idDe(cmbEstadoFuncional), null,
-                chkRequiereAtencion.isSelected(),
-                dpLevantamiento.getValue(),
-                null,   // fecha de compra: ya no se captura
-                null,   // garantía hasta: ya no se captura
-                txtAccesorios.getText(),
-                txtObservaciones.getText(),
-                null, null, null,                       // responsable, departamento, levantadoPor: solo lectura
-                computo);
-
-        // Si el equipo tenia datos de computo y ya no los tendra (cambio a un tipo que no es PC, o
-        // se vaciaron), se pide confirmacion: al guardar se borran de la base de datos.
-        if (equipoEditado != null && equipoEditado.computo() != null && computo == null) {
-            Alert conf = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Esta computadora tiene datos de cómputo (CPU, RAM, disco, sistema operativo...) y al guardar "
-                  + "se borrarán.\n\n¿Continuar?", ButtonType.YES, ButtonType.NO);
-            conf.setHeaderText("Se borrarán los datos de cómputo");
-            if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
-        }
-
-        // Username (correo) del usuario logueado; si es null el equipo se asocia al primer empleado
-        final String usernameActual = SesionActual.getUsername();
-        ocupado = true;
-
+        // 2) guardar el equipo
         Task<Void> task = new Task<>() {
             @Override protected Void call() throws Exception {
                 service.guardar(e, usernameActual);
                 return null;
             }
         };
-        task.setOnSucceeded(ev -> {
+        task.setOnSucceeded(ev2 -> {
             guardado = true;
             ((Stage) lblError.getScene().getWindow()).close();
         });
-        task.setOnFailed(ev -> {
+        task.setOnFailed(ev2 -> {
             ocupado = false;
-            // Regla de negocio: su texto. Inesperado: código de error y detalle en gusto.log
             mostrarError(ManejadorErrores.mensajeParaUsuario(task.getException()));
         });
         TareasBD.ejecutar(task);
+    });
+    marcaTask.setOnFailed(ev -> {
+        ocupado = false;
+        mostrarError(ManejadorErrores.mensajeParaUsuario(marcaTask.getException()));
+    });
+    TareasBD.ejecutar(marcaTask);
     }
+
+    private Equipo construirEquipo(int marcaId, DatosComputo computo) {
+    return new Equipo(
+            equipoEditado == null ? null : equipoEditado.id(),
+            txtCodigo.getText(),
+            idDe(cmbTipo), null,
+            marcaId, null,
+            txtModelo.getText(),
+            txtSerie.getText(),
+            txtHostname.getText(),
+            txtMac.getText(),
+            txtIp.getText(),
+            null, textoDe(cmbUbicacion),
+            textoDe(cmbSede),
+            idDe(cmbEstadoFisico), null,
+            idDe(cmbEstadoFuncional), null,
+            chkRequiereAtencion.isSelected(),
+            dpLevantamiento.getValue(),
+            null,
+            null,
+            txtAccesorios.getText(),
+            txtObservaciones.getText(),
+            null, null, null,
+            computo);
+      }
 
     private DatosComputo leerComputo() {
         Catalogo so = cmbSo.getValue();
@@ -395,4 +428,89 @@ public class EquipoFormController {
     private void mostrarError(String msg) {
         Platform.runLater(() -> lblError.setText(msg));
     }
+    
+    //metodos nuevos
+    private static List<String> nombres(List<Catalogo> lista) {
+    return lista.stream().map(Catalogo::nombre).toList();
+    }
+
+    private static void limpiarSiIgual(ComboBox<String> cmb, String nombre) {
+    if (nombre.equalsIgnoreCase(cmb.getEditor().getText())) cmb.getEditor().clear();
+    }
+
+    private void eliminarMarca(Catalogo m, Runnable alExito) {
+    confirmarYEliminar("marca", m, true,
+            () -> service.contarEquiposPorMarca(m.id()),
+            () -> { service.eliminarMarca(m.id()); return null; },
+            () -> { limpiarSiIgual(cmbMarca, m.nombre()); alExito.run(); });
+    }
+
+    private void eliminarSede(Catalogo s, Runnable alExito) {
+    confirmarYEliminar("sede", s, true,
+            () -> service.contarEquiposPorSede(s.id()),
+            () -> { service.eliminarSede(s.id()); return null; },
+            () -> { sedeIds.remove(s.nombre()); limpiarSiIgual(cmbSede, s.nombre()); alExito.run(); });
+    }
+
+    private void eliminarUbicacion(Catalogo u, Runnable alExito) {
+    confirmarYEliminar("ubicación", u, false,
+            () -> service.contarEquiposPorUbicacion(u.id()),
+            () -> { service.eliminarUbicacion(u.id()); return null; },
+            () -> { limpiarSiIgual(cmbUbicacion, u.nombre()); alExito.run(); });
+    }
+
+    /** bloquearSiEnUso = true: si hay equipos usándolo, solo avisa y no elimina. */
+    private void confirmarYEliminar(String tipo, Catalogo item, boolean bloquearSiEnUso,
+                                Callable<Integer> contar, Callable<Void> eliminar, Runnable alExito) {
+    Task<Integer> conteo = new Task<>() {
+        @Override protected Integer call() throws Exception { return contar.call(); }
+    };
+    conteo.setOnSucceeded(ev -> {
+        int cantidad = conteo.getValue();
+
+        if (cantidad > 0 && bloquearSiEnUso) {
+            Alert info = new Alert(Alert.AlertType.INFORMATION,
+                    "Hay " + cantidad + " equipo(s) usando la " + tipo + " «" + item.nombre() + "».\n"
+                  + "Cámbiales la " + tipo + " antes de eliminarla.", ButtonType.OK);
+            info.setHeaderText("No se puede eliminar");
+            estilizar(info, false);
+            info.showAndWait();
+            return;
+        }
+
+        String detalle = cantidad == 0
+                ? "¿Eliminar la " + tipo + " «" + item.nombre() + "»?"
+                : "Hay " + cantidad + " equipo(s) con la " + tipo + " «" + item.nombre() + "».\n"
+                  + "Si la eliminas, se quedarán sin " + tipo + " (el dato del equipo no se pierde, solo la etiqueta).\n\n"
+                  + "¿Eliminar la " + tipo + " «" + item.nombre() + "»?";
+        Alert conf = new Alert(Alert.AlertType.CONFIRMATION, detalle, ButtonType.YES, ButtonType.NO);
+        conf.setHeaderText("Eliminar " + tipo);
+        estilizar(conf, true);
+        if (conf.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+        Task<Void> borrar = new Task<>() {
+            @Override protected Void call() throws Exception { return eliminar.call(); }
+        };
+        borrar.setOnSucceeded(ev2 -> alExito.run());
+        borrar.setOnFailed(ev2 -> mostrarError(ManejadorErrores.mensajeParaUsuario(borrar.getException())));
+        TareasBD.ejecutar(borrar);
+     });
+    conteo.setOnFailed(ev -> mostrarError(ManejadorErrores.mensajeParaUsuario(conteo.getException())));
+    TareasBD.ejecutar(conteo);
+    }
+
+/** Mismo estilo que el resto de la app para Dialog/Alert. */
+    private void estilizar(Dialog<?> d, boolean peligro) {
+    var pane = d.getDialogPane();
+    if (d.getOwner() == null) d.initOwner(lblError.getScene().getWindow());
+    pane.getStylesheets().add(getClass().getResource(CSS).toExternalForm());
+    pane.getStyleClass().add("form-dialog");
+    d.setGraphic(null);
+    for (ButtonType t : pane.getButtonTypes()) {
+        Button b = (Button) pane.lookupButton(t);
+        if (b == null) continue;
+        boolean secundario = t == ButtonType.NO || t.getButtonData().isCancelButton();
+        b.getStyleClass().add(secundario ? "btn-secundario" : (peligro ? "btn-peligro" : "btn-primario"));
+    }
+  }
 }
